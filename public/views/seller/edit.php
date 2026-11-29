@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/../../../app/includes/auth.php';
 require_once __DIR__ . '/../../../app/includes/security.php';
+require_once __DIR__ . '/../../../app/includes/upload.php';
 require_once __DIR__ . '/../../../app/config/database.php';
 
 /** @var PDO $pdo */
@@ -24,7 +25,8 @@ $stmt = $pdo->prepare("
         name,
         description,
         price,
-        stock
+        stock,
+        image
     FROM products
     WHERE id = ?
       AND seller_id = ?
@@ -49,6 +51,9 @@ $categoryStmt = $pdo->query("
 
 $categories = $categoryStmt->fetchAll();
 
+$flash     = $_SESSION['seller_flash'] ?? null;
+unset($_SESSION['seller_flash']);
+$imageUrl  = upload_public_url('product', $product['image'] ?? null);
 ?>
 
 <!DOCTYPE html>
@@ -62,6 +67,34 @@ $categories = $categoryStmt->fetchAll();
 <body>
 
     <h1>Edit Product</h1>
+
+    <?php if (is_array($flash) && isset($flash['message'])): ?>
+        <p role="status"><?= e((string) $flash['message']) ?></p>
+    <?php endif; ?>
+
+    <section>
+        <h2>Product Photo</h2>
+
+        <?php if ($imageUrl !== null): ?>
+            <img src="<?= e($imageUrl) ?>" alt="Foto produk <?= e($product['name']) ?>" width="160" height="160"
+                 style="object-fit: cover; border: 1px solid #ccc;">
+        <?php else: ?>
+            <p><em>Belum ada foto produk.</em></p>
+        <?php endif; ?>
+
+        <form action="/actions/do_upload_product_image.php" method="POST" enctype="multipart/form-data">
+            <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
+            <input type="hidden" name="id" value="<?= e($product['id']) ?>">
+
+            <label>Pilih foto produk</label><br>
+            <input type="file" name="image" accept="image/jpeg,image/png,image/webp" required>
+            <small>JPG, PNG, atau WebP. Maksimal 2 MB, resolusi maksimal 4096 x 4096 px.</small>
+            <br><br>
+            <button type="submit">Upload Foto Produk</button>
+        </form>
+    </section>
+
+    <hr>
 
     <form action="/actions/do_update_product.php" method="POST">
         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
