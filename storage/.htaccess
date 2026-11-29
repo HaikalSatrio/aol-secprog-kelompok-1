@@ -1,0 +1,9 @@
+# Uploaded images are stored outside the DocumentRoot, so this directory must
+# never be reachable through the web server.
+#
+# Docker: DocumentRoot is /var/www/html/public, so /var/www/html/storage is not
+# served at all. The rules below are defence in depth for deployments that point
+# DirectoryRoot at the repository root instead (e.g. classic XAMPP htdocs).
+
+Require all denied
+Options -Indexes -ExecCGI

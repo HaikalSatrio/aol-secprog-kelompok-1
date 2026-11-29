@@ -4,8 +4,9 @@ DirectoryIndex index.php
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
-    # Keep application code and SQL files outside the web-accessible area.
-    RewriteRule ^(?:app|database)(?:/|$) - [F,L,NC]
+    # Keep application code, SQL files, tests and the private upload storage
+    # outside the web-accessible area.
+    RewriteRule ^(?:app|database|storage|tests)(?:/|$) - [F,L,NC]
 
     # Let Apache serve files from public/ while keeping the repository root as DocumentRoot.
     RewriteRule ^$ public/index.php [L]
