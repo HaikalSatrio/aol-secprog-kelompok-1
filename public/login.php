@@ -1,12 +1,12 @@
 <?php
 require_once __DIR__ . '/../app/includes/auth.php';
 require_once __DIR__ . '/../app/includes/security.php';
-if (is_logged_in()) {
-    header('Location: /index.php');
-    exit;
-}
+require_guest();
+
 $error = $_SESSION['auth_error'] ?? '';
 unset($_SESSION['auth_error']);
+$notice = $_SESSION['auth_notice'] ?? '';
+unset($_SESSION['auth_notice']);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -16,6 +16,7 @@ unset($_SESSION['auth_error']);
 </head>
 <body>
     <h2>Login</h2>
+    <?php if ($notice !== ''): ?><p role="status"><?= e($notice) ?></p><?php endif; ?>
     <?php if ($error !== ''): ?><p role="alert"><?= e($error) ?></p><?php endif; ?>
     <form action="/actions/do_login.php" method="POST">
         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
