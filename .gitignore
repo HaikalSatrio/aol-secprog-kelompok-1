@@ -20,5 +20,14 @@ Thumbs.db
 !/public/uploads/avatars/.gitkeep
 !/public/uploads/avatars/.htaccess
 
+# Private uploaded images (<= section 3: profile & product photos)
+/storage/avatars/*
+!/storage/avatars/.gitkeep
+/storage/products/*
+!/storage/products/.gitkeep
+
+# Test artifacts
+/tests/tmp/
+
 # Docker data files if mapped locally
 *.log

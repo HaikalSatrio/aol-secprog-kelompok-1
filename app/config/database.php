@@ -19,6 +19,17 @@ $dbPass = getenv('DB_PASS') !== false ? getenv('DB_PASS') : '';
 
 $dsn = "mysql:host={$dbHost};port={$dbPort};dbname={$dbName};charset=utf8mb4";
 
+// Optional full DSN override (e.g. sqlite::memory: in the automated tests).
+// Docker/MySQL deployments never set DB_DSN, so behaviour there is unchanged.
+$dsnOverride = getenv('DB_DSN');
+if (is_string($dsnOverride) && $dsnOverride !== '') {
+    $dsn    = $dsnOverride;
+    $dbUser = getenv('DB_USER');
+    $dbPass = getenv('DB_PASS');
+    $dbUser = $dbUser === false ? null : $dbUser;
+    $dbPass = $dbPass === false ? null : $dbPass;
+}
+
 $options = [
     PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
