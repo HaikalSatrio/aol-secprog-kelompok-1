@@ -1,12 +1,12 @@
 <?php
 require_once __DIR__ . '/../app/includes/auth.php';
 require_once __DIR__ . '/../app/includes/security.php';
-if (is_logged_in()) {
-    header('Location: /index.php');
-    exit;
-}
+require_guest();
+
 $error = $_SESSION['auth_error'] ?? '';
 unset($_SESSION['auth_error']);
+$notice = $_SESSION['auth_notice'] ?? '';
+unset($_SESSION['auth_notice']);
 ?>
 <!DOCTYPE html>
 <html lang="en">
@@ -16,6 +16,7 @@ unset($_SESSION['auth_error']);
 </head>
 <body>
     <h2>Register</h2>
+    <?php if ($notice !== ''): ?><p role="status"><?= e($notice) ?></p><?php endif; ?>
     <?php if ($error !== ''): ?><p role="alert"><?= e($error) ?></p><?php endif; ?>
     <form action="/actions/do_register.php" method="POST">
         <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
@@ -29,9 +30,11 @@ unset($_SESSION['auth_error']);
         </div>
         <div>
             <label>Password:</label>
-            <input type="password" name="password" minlength="8" autocomplete="new-password" required>
+            <input type="password" name="password" minlength="<?= AUTH_PASSWORD_MIN_LENGTH ?>"
+                   autocomplete="new-password" required>
         </div>
-        <small>Password minimal 8 karakter dan harus mengandung huruf besar, huruf kecil, angka, serta simbol.</small>
+        <small>Minimal <?= AUTH_PASSWORD_MIN_LENGTH ?> karakter. Password umum, nama aplikasi,
+            serta nama/email Anda tidak boleh dipakai. Komposisi karakter khusus tidak diwajibkan.</small>
         <div>
             <label>Role:</label>
             <select name="role" required>

@@ -34,8 +34,9 @@ $userId = (int) $_SESSION['user']['id'];
 
 $current = profile_find_user($pdo, $userId);
 if ($current === null || $current['status'] !== 'active') {
-    $_SESSION = [];
-    session_destroy();
+    // Akun tidak lagi aktif: akhiri sesi lewat helper WP1 agar cookie sesi
+    // dihapus, sesi kosong dibuat ulang, dan notifikasi ditampilkan.
+    auth_end_session('account_not_active');
     header('Location: /login.php');
     exit;
 }
