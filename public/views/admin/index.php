@@ -100,7 +100,7 @@ if ($tab === 'transactions') {
 
 if ($tab === 'audit') {
     $groups = ['authz', 'admin.user', 'admin.category', 'admin.reauth', 'admin.security'];
-    $logStatus = admin_get_enum('status', ['success', 'denied', 'failed']);
+    $logStatus = admin_get_enum('status', ['success', 'denied', 'failed', 'blocked']);
     $groupFilter = admin_get_enum('action_group', $groups);
     $actorId = filter_var($_GET['actor_id'] ?? null, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
     $where = [];
@@ -123,8 +123,8 @@ if ($tab === 'audit') {
         $c->execute($params);
         $totalRows = (int) $c->fetchColumn();
         $s = $pdo->prepare(
-            "SELECT id, actor_user_id, actor_email, actor_role, action, target_type, target_id, status, details,
-                    ip_address, user_agent, request_method, request_path, created_at
+            "SELECT id, actor_user_id, actor_role, action, target_type, target_id, status, details,
+                    request_method, request_path, created_at
              FROM audit_logs $whereSql ORDER BY id DESC LIMIT :limit OFFSET :offset"
         );
         foreach ($params as $k => $v) { $s->bindValue(':' . $k, $v); }
@@ -256,6 +256,7 @@ document.addEventListener('submit', function (event) {
     <section aria-labelledby="users-heading">
         <h2 id="users-heading">Kelola User</h2>
         <p>Ubah role atau status akun. Akun yang di-suspend langsung kehilangan akses pada request berikutnya.</p>
+        <?php if (!function_exists('auth_revoke_sessions')): ?><p>Perubahan akun memerlukan modul sesi WP1.</p><?php endif; ?>
 
         <form method="GET" action="/views/admin/index.php" class="filters">
             <input type="hidden" name="tab" value="dashboard">
@@ -312,7 +313,7 @@ document.addEventListener('submit', function (event) {
                                     <?php endforeach; ?>
                                 </select>
                             </label>
-                            <button type="submit" <?= $reauthOk ? '' : 'disabled' ?>>Simpan</button>
+                            <button type="submit" <?= $reauthOk && function_exists('auth_revoke_sessions') ? '' : 'disabled' ?>>Simpan</button>
                             <?php if (!$reauthOk): ?><div class="muted">Verifikasi ulang diperlukan.</div><?php endif; ?>
                         </form>
                     <?php endif; ?>
@@ -460,7 +461,7 @@ document.addEventListener('submit', function (event) {
             <label>Status
                 <select name="status">
                     <option value="">Semua</option>
-                    <?php foreach (['success', 'denied', 'failed'] as $s): ?>
+                    <?php foreach (['success', 'denied', 'failed', 'blocked'] as $s): ?>
                         <option value="<?= e($s) ?>" <?= $logStatus === $s ? 'selected' : '' ?>><?= e($s) ?></option>
                     <?php endforeach; ?>
                 </select>
@@ -478,21 +479,19 @@ document.addEventListener('submit', function (event) {
         </form>
 
         <table>
-            <thead><tr><th>ID</th><th>Waktu</th><th>Actor</th><th>Aksi</th><th>Target</th><th>Status</th><th>IP</th><th>Request</th><th>User-Agent</th><th>Detail</th></tr></thead>
+            <thead><tr><th>ID</th><th>Waktu</th><th>Actor</th><th>Aksi</th><th>Target</th><th>Status</th><th>Request</th><th>Detail</th></tr></thead>
             <tbody>
             <?php if (!$logs): ?>
-                <tr><td colspan="10">Belum ada log.</td></tr>
+                <tr><td colspan="8">Belum ada log.</td></tr>
             <?php else: foreach ($logs as $l): ?>
                 <tr>
                     <td><?= e((string) $l['id']) ?></td>
                     <td><?= e($l['created_at']) ?></td>
-                    <td><?= e((string) ($l['actor_user_id'] ?? '-')) ?><br><?= e($l['actor_email'] ?? '') ?><br><span class="muted"><?= e($l['actor_role']) ?></span></td>
+                    <td><?= e((string) ($l['actor_user_id'] ?? '-')) ?><br><span class="muted"><?= e($l['actor_role']) ?></span></td>
                     <td><?= e($l['action']) ?></td>
                     <td><?= e(trim(($l['target_type'] ?? '') . ' ' . ($l['target_id'] ?? ''))) ?></td>
                     <td><span class="badge badge-<?= e($l['status']) ?>"><?= e($l['status']) ?></span></td>
-                    <td><?= e($l['ip_address']) ?></td>
                     <td><?= e($l['request_method']) ?> <?= e($l['request_path']) ?></td>
-                    <td><?= e($l['user_agent'] ?? '') ?></td>
                     <td><?= e($l['details'] ?? '') ?></td>
                 </tr>
             <?php endforeach; endif; ?>
