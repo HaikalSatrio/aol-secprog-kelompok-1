@@ -1,7 +1,7 @@
 <?php
 /**
  * Prepares the SQLite database and attack fixtures used by the HTTP (E2E) tests.
- * Only for local verification - the real app keeps using MySQL (docker-compose).
+ * Uses a fresh MySQL test database with the application migrations applied.
  */
 
 declare(strict_types=1);
@@ -9,9 +9,6 @@ declare(strict_types=1);
 $tmpDir = __DIR__ . '/../tmp';
 @mkdir($tmpDir, 0777, true);
 @mkdir($tmpDir . '/e2e-fixtures', 0777, true);
-
-$dbPath = $tmpDir . '/e2e.sqlite';
-@unlink($dbPath);
 
 /** Removes a directory tree so every run starts from an empty storage area. */
 function e2e_rmdir(string $path): void
@@ -36,45 +33,14 @@ function e2e_rmdir(string $path): void
 
 e2e_rmdir($tmpDir . '/e2e-storage');
 
-$pdo = new PDO('sqlite:' . $dbPath);
-$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-
-$pdo->exec('
-CREATE TABLE users (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL,
-    email TEXT NOT NULL UNIQUE,
-    password TEXT NOT NULL,
-    role TEXT NOT NULL DEFAULT "customer",
-    avatar TEXT NULL,
-    phone TEXT NULL,
-    bio TEXT NULL,
-    status TEXT NOT NULL DEFAULT "active",
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-)');
-
-$pdo->exec('
-CREATE TABLE categories (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    name TEXT NOT NULL UNIQUE,
-    description TEXT NULL,
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP
-)');
-
-$pdo->exec('
-CREATE TABLE products (
-    id INTEGER PRIMARY KEY AUTOINCREMENT,
-    seller_id INTEGER NOT NULL,
-    category_id INTEGER NULL,
-    name TEXT NOT NULL,
-    description TEXT NULL,
-    price REAL NOT NULL,
-    stock INTEGER NOT NULL DEFAULT 0,
-    image TEXT NULL,
-    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
-)');
+$dsn = getenv('DB_DSN') ?: '';
+if (!str_starts_with($dsn, 'mysql:') || !preg_match('/(?:^mysql:|;)dbname=aol_secprog_e2e(?:;|$)/', $dsn)) {
+    throw new RuntimeException('Gunakan DB_DSN MySQL khusus aol_secprog_e2e.');
+}
+require __DIR__ . '/../../app/config/database.php';
+if ((int) $pdo->query('SELECT COUNT(*) FROM users')->fetchColumn() !== 0) {
+    throw new RuntimeException('Database E2E harus baru dan belum berisi seed.');
+}
 
 $users = [
     [1, 'Administrator', 'admin@shopsecure.com', 'Admin123!@#', 'admin', 'active'],
@@ -145,4 +111,3 @@ file_put_contents(
 );
 
 echo "E2E fixtures ready in {$dir}\n";
-echo "SQLite DB: {$dbPath}\n";
