@@ -78,25 +78,22 @@ if (AUTH_RATE_LIMIT_REGISTER_ENABLED) {
 $identifier = mb_strtolower(trim($email), 'UTF-8');
 
 try {
-    $stmt = app_db()->prepare('SELECT id FROM users WHERE email = ? LIMIT 1');
-    $stmt->execute([$identifier]);
-    if ($stmt->fetch()) {
-        register_error('Email sudah terdaftar. Silakan login atau gunakan email lain.');
-    }
-
     $hash = auth_password_hash($password);
 
     $stmt = app_db()->prepare(
         'INSERT INTO users (name, email, password, role) VALUES (?, ?, ?, ?)'
     );
     $stmt->execute([$name, $email, $hash, $role]);
+    auth_audit('auth.register.success', 'success', [
+        'email_masked' => auth_mask_email($identifier),
+        'role'         => $role,
+        'ip'           => client_ip(),
+    ]);
 } catch (PDOException $e) {
-    // Unique constraint tetap menjadi penjaga terakhir untuk request paralel.
-    if ($e->getCode() === '23000') {
-        register_error('Email sudah terdaftar. Silakan login atau gunakan email lain.');
+    if ((int) ($e->errorInfo[1] ?? 0) !== 1062) {
+        error_log('Registration failed: ' . $e->getMessage());
+        register_error('Pendaftaran belum dapat diproses. Silakan coba lagi.');
     }
-    error_log('Registration failed: ' . $e->getMessage());
-    register_error('Pendaftaran belum dapat diproses. Silakan coba lagi.');
 } catch (InvalidArgumentException $e) {
     auth_audit('auth.register.rejected', 'failed', ['reason' => 'password_hash_limit']);
     register_error('Password tidak dapat diproses. Gunakan password yang lebih pendek.');
@@ -105,13 +102,7 @@ try {
     register_error('Pendaftaran belum dapat diproses. Silakan coba lagi.');
 }
 
-auth_audit('auth.register.success', 'success', [
-    'email_masked' => auth_mask_email($identifier),
-    'role'         => $role,
-    'ip'           => client_ip(),
-]);
-
 csrf_rotate();
-$_SESSION['auth_notice'] = 'Pendaftaran berhasil. Silakan login.';
+$_SESSION['auth_notice'] = 'Permintaan diterima. Silakan login dengan akun Anda.';
 header('Location: /login.php');
 exit;

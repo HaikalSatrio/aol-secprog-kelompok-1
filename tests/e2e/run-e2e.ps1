@@ -4,7 +4,7 @@
 #   $env:NODE_BIN = "C:\path\to\node.exe"
 #   pwsh -File tests/e2e/run-e2e.ps1
 #
-# Starts the PHP built-in server against a throw-away SQLite database, runs the
+# Starts the PHP built-in server against a fresh aol_secprog_e2e database, runs the
 # attacker client, then verifies the database and the storage directory.
 
 $ErrorActionPreference = 'Stop'
@@ -14,7 +14,6 @@ $php     = if ($env:PHP_BIN) { $env:PHP_BIN } else { 'php' }
 $node    = if ($env:NODE_BIN) { $env:NODE_BIN } else { 'node' }
 $port    = if ($env:E2E_PORT) { [int] $env:E2E_PORT } else { 8899 }
 $tmp     = Join-Path $root 'tests\tmp'
-$db      = Join-Path $tmp 'e2e.sqlite'
 $storage = Join-Path $tmp 'e2e-storage'
 $fixtures = Join-Path $tmp 'e2e-fixtures'
 
@@ -23,7 +22,6 @@ New-Item -ItemType Directory -Force -Path $tmp | Out-Null
 & $php (Join-Path $PSScriptRoot 'setup.php')
 if ($LASTEXITCODE -ne 0) { throw 'setup.php failed' }
 
-$env:DB_DSN = "sqlite:$db"
 $env:UPLOAD_STORAGE_PATH = $storage
 
 $log = Join-Path $tmp 'e2e-server.log'
@@ -51,6 +49,10 @@ try {
 
     & $php (Join-Path $PSScriptRoot 'verify.php')
     $dbExit = $LASTEXITCODE
+    if ($httpExit -eq 0 -and $dbExit -eq 0) {
+        & $php (Join-Path $PSScriptRoot '..\order_flow.php')
+        $dbExit = $LASTEXITCODE
+    }
 
     exit ([Math]::Max($httpExit, $dbExit))
 } finally {

@@ -20,13 +20,13 @@ if (!verify_csrf_token()) {
     die('Invalid CSRF token.');
 }
 
-$name = trim($_POST['name'] ?? '');
-$description = trim($_POST['description'] ?? '');
+$name = $_POST['name'] ?? '';
+$description = $_POST['description'] ?? '';
 $categoryId = $_POST['category_id'] ?? null;
 $price = $_POST['price'] ?? null;
 $stock = $_POST['stock'] ?? null;
 
-if ($name === '') {
+if (!is_string($name) || !is_string($description) || trim($name) === '' || mb_strlen(trim($name), 'UTF-8') > 150) {
     die('Product name is required.');
 }
 
@@ -34,7 +34,7 @@ if (!filter_var($categoryId, FILTER_VALIDATE_INT)) {
     die('Invalid category.');
 }
 
-if (!is_numeric($price) || $price < 0) {
+if (!is_string($price) || !preg_match('/\A[0-9]{1,10}(?:\.[0-9]{1,2})?\z/', $price)) {
     die('Invalid price.');
 }
 
@@ -42,7 +42,7 @@ if (
     filter_var(
         $stock,
         FILTER_VALIDATE_INT,
-        ['options' => ['min_range' => 0]]
+        ['options' => ['min_range' => 0, 'max_range' => 2147483647]]
     ) === false
 ) {
     die('Invalid stock.');
@@ -58,8 +58,8 @@ $stmt = $pdo->prepare("
 $stmt->execute([
     $sellerId,
     $categoryId,
-    $name,
-    $description,
+    trim($name),
+    trim($description),
     $price,
     $stock
 ]);

@@ -120,13 +120,16 @@ php tests/run.php
 php tests/run.php --keep
 ```
 
-### 5.2 HTTP test (black box, memakai PHP built-in server + SQLite)
+### 5.2 HTTP test (PHP built-in server + MySQL/MariaDB)
 
-Windows:
+Buat database kosong `aol_secprog_e2e`. Impor `database/schema.sql` dengan nama database diganti ke `aol_secprog_e2e`, lalu impor `database/migrations/001_auth_session.sql`, `database/audit_logs.sql`, dan `database/migrations/002_checkout.sql` ke database itu. Runner mengisi fixture sendiri; jangan impor `seed.sql` ke database tes.
 
 ```powershell
 $env:PHP_BIN  = "C:\xampp\php\php.exe"
 $env:NODE_BIN = "C:\Program Files\nodejs\node.exe"
+$env:DB_DSN = "mysql:host=127.0.0.1;port=3307;dbname=aol_secprog_e2e;charset=utf8mb4"
+$env:DB_USER = "root"
+$env:DB_PASS = Read-Host "Password database tes" -MaskInput
 powershell -ExecutionPolicy Bypass -File tests\e2e\run-e2e.ps1
 ```
 
@@ -136,11 +139,10 @@ Hasil yang diharapkan: `RESULT: 47/47 passed` dan `DB RESULT: 16/16 passed`.
 
 ```bash
 docker compose up -d --build          # rebuild wajib: GD baru ditambahkan
-php tests/e2e/setup.php               # membuat fixture serangan di tests/tmp/e2e-fixtures
-node tests/e2e/client.mjs http://localhost:8080 tests/tmp/e2e-fixtures
+node tests/admin_access.mjs http://localhost:8080
 ```
 
-> `client.mjs` memakai akun seed (`customer@shopsecure.com` / `Customer123!@#`, `seller@shopsecure.com` / `Seller123!@#`) dan **mengubah** nama profil customer menjadi `Budi E2E`. Jalankan di database lokal/dev saja, lalu reset dengan `docker compose down -v` bila perlu.
+> Docker mengimpor migrasi saat volume database baru dibuat. Untuk volume lama, impor tiga file migrasi di atas secara manual ke database aplikasi agar data tetap utuh.
 
 ---
 

@@ -36,6 +36,9 @@ services:
       - db_data:/var/lib/mysql
       - ./database/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
       - ./database/seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+      - ./database/migrations/001_auth_session.sql:/docker-entrypoint-initdb.d/03_auth_session.sql:ro
+      - ./database/audit_logs.sql:/docker-entrypoint-initdb.d/04_audit_logs.sql:ro
+      - ./database/migrations/002_checkout.sql:/docker-entrypoint-initdb.d/05_checkout.sql:ro
 
   phpmyadmin:
     image: phpmyadmin/phpmyadmin:latest

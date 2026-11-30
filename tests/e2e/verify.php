@@ -24,8 +24,7 @@ function check(string $name, bool $condition, string $detail = ''): void
     echo "  [FAIL] {$name}" . ($detail !== '' ? " -> {$detail}" : '') . "\n";
 }
 
-$pdo = new PDO('sqlite:' . __DIR__ . '/../tmp/e2e.sqlite');
-$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
+require __DIR__ . '/../../app/config/database.php';
 
 $users = [];
 foreach ($pdo->query('SELECT * FROM users') as $row) {

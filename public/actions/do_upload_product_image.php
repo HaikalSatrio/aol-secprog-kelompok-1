@@ -67,9 +67,23 @@ try {
 }
 
 try {
+    $pdo->beginTransaction();
+    $stmt = $pdo->prepare('SELECT image FROM products WHERE id = :id AND seller_id = :seller FOR UPDATE');
+    $stmt->execute(['id' => $productId, 'seller' => $sellerId]);
+    $product = $stmt->fetch();
+    if (!$product) {
+        $pdo->rollBack();
+        upload_delete('product', $filename);
+        http_response_code(404);
+        exit('Product not found or access denied.');
+    }
     $stmt = $pdo->prepare('UPDATE products SET image = :image WHERE id = :id AND seller_id = :seller');
     $stmt->execute(['image' => $filename, 'id' => $productId, 'seller' => $sellerId]);
+    $pdo->commit();
 } catch (Throwable $e) {
+    if ($pdo->inTransaction()) {
+        $pdo->rollBack();
+    }
     error_log('Product image DB update failed: ' . $e->getMessage());
     upload_delete('product', $filename);
     $_SESSION['seller_flash'] = ['type' => 'error', 'message' => 'Foto gagal disimpan. Silakan coba lagi.'];
