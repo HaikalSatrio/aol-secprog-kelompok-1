@@ -9,6 +9,8 @@
  * atau kunci rahasia yang disimpan di file ini.
  */
 
+require_once __DIR__ . '/app.php';
+
 if (!defined('AUTH_CONFIG_LOADED')) {
     define('AUTH_CONFIG_LOADED', true);
 
@@ -89,8 +91,28 @@ if (!defined('AUTH_CONFIG_LOADED')) {
     define('AUTH_RATE_LIMIT_REGISTER_ENABLED', auth_config_bool('AUTH_RATE_LIMIT_REGISTER_ENABLED', true));
     define('AUTH_RATE_LIMIT_REGISTER_MAX', auth_config_rate_int('AUTH_RATE_LIMIT_REGISTER_MAX', 50, 2147483647));
 
+    // ------------------------------------------------- password reset (WP2)
+    // Token reset berlaku singkat dan hanya sekali pakai. Nilai TTL dibatasi
+    // maksimum 24 jam agar salah konfigurasi tidak membuat token abadi.
+    define('AUTH_PASSWORD_RESET_TTL', auth_config_rate_int('AUTH_PASSWORD_RESET_TTL', 3600, 86400));
+    define('AUTH_PASSWORD_RESET_RATE_WINDOW', auth_config_rate_int(
+        'AUTH_PASSWORD_RESET_RATE_WINDOW',
+        3600,
+        AUTH_RATE_LIMIT_RETENTION
+    ));
+    define('AUTH_PASSWORD_RESET_IP_ENABLED', auth_config_bool('AUTH_PASSWORD_RESET_IP_ENABLED', true));
+    define('AUTH_PASSWORD_RESET_REQUEST_IP_MAX', auth_config_rate_int('AUTH_PASSWORD_RESET_REQUEST_IP_MAX', 5, 1000));
+    define('AUTH_PASSWORD_RESET_REQUEST_ACCOUNT_MAX', auth_config_rate_int('AUTH_PASSWORD_RESET_REQUEST_ACCOUNT_MAX', 3, 1000));
+    define('AUTH_PASSWORD_RESET_SUBMIT_IP_MAX', auth_config_rate_int('AUTH_PASSWORD_RESET_SUBMIT_IP_MAX', 10, 1000));
+    define('AUTH_PASSWORD_RESET_SUBMIT_TOKEN_MAX', auth_config_rate_int('AUTH_PASSWORD_RESET_SUBMIT_TOKEN_MAX', 5, 1000));
+    define('AUTH_PASSWORD_RESET_CLEANUP_RETENTION', 86400);
+
     // ---------------------------------------------------------------- helpers
-    // Kunci untuk pseudonimisasi identifier pada tabel login_attempts.
-    // Bukan pengganti secret aplikasi; gunakan AUTH_HASH_KEY bila tersedia.
+    // Kunci untuk pseudonimisasi identifier pada tabel login_attempts dan HMAC
+    // token reset password. Wajib diganti di produksi melalui AUTH_HASH_KEY.
     define('AUTH_HASH_KEY', getenv('AUTH_HASH_KEY') ?: 'shopsecure-auth-rate-limit');
+
+    if (PHP_SAPI !== 'cli' && APP_ENV === 'production' && getenv('AUTH_HASH_KEY') === false) {
+        error_log('[security] CRITICAL: AUTH_HASH_KEY belum diset di produksi; rate-limit dan token reset memakai nilai default pengembangan.');
+    }
 }

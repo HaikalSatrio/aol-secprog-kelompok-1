@@ -1,12 +1,25 @@
 Options -Indexes
 DirectoryIndex index.php
 
+<IfModule mod_headers.c>
+    Header always unset X-Powered-By
+</IfModule>
+
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
-    # Keep application code, SQL files, tests and the private upload storage
-    # outside the web-accessible area.
-    RewriteRule ^(?:app|database|storage|tests)(?:/|$) - [F,L,NC]
+    # Keep application code, SQL files, tests, docs, container files and the
+    # private upload storage outside the web-accessible area. These rules are
+    # defence in depth for deployments that use the repository root as
+    # DocumentRoot (classic XAMPP). Docker serves only public/ directly.
+    RewriteRule ^(?:app|database|storage|tests|docs|docker)(?:/|$) - [F,L,NC]
+
+    # Dotfiles and VCS metadata, but keep ACME/.well-known working.
+    RewriteRule (^|/)\.(?!well-known(?:/|$)) - [F,L,NC]
+
+    # Secrets, dependency manifests and deployment documentation.
+    RewriteRule ^(?:\.env|composer\.(?:json|lock)|Dockerfile|docker-compose\.ya?ml|CARA-PASANG\.md|SECURITY-.*\.md)(?:$|/) - [F,L,NC]
+    RewriteRule \.(?:sql|log|ini|bak|old|orig|zip|tar|gz|sh|pem|key|crt|md)$ - [F,L,NC]
 
     # Let Apache serve files from public/ while keeping the repository root as DocumentRoot.
     RewriteRule ^$ public/index.php [L]

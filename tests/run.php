@@ -18,11 +18,12 @@ ini_set('memory_limit', '256M');
 fresh_dir(TEST_TMP . '/storage');
 @mkdir(FIXTURES, 0777, true);
 
-echo "ShopSecure - Section 3 (profile & file upload) security tests\n";
+echo "ShopSecure - security tests (account recovery + profile/upload)\n";
 echo str_repeat('=', 68) . "\n";
 
 require __DIR__ . '/test_upload.php';
 require __DIR__ . '/test_profile.php';
+require __DIR__ . '/test_recovery.php';
 
 $results = $GLOBALS['test_results'];
 $total   = $results['pass'] + $results['fail'];

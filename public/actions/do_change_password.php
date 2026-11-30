@@ -13,6 +13,7 @@
 require_once __DIR__ . '/../../app/includes/auth.php';
 require_once __DIR__ . '/../../app/includes/security.php';
 require_once __DIR__ . '/../../app/includes/rate_limit.php';
+require_once __DIR__ . '/../../app/includes/password_reset.php';
 
 function change_password_error(string $message): never
 {
@@ -94,6 +95,10 @@ try {
 }
 
 auth_audit('auth.password.changed', 'success', ['user_id' => $userId]);
+
+// Outstanding reset tokens are already invalid because session_version changed;
+// remove them as defence in depth.
+password_reset_delete_for_user(app_db(), $userId);
 
 // Semua sesi (termasuk sesi ini) tidak valid setelah session_version naik.
 auth_destroy_session(true);

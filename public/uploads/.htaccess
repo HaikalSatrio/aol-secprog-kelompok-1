@@ -1,0 +1,4 @@
+# Legacy upload area - intentionally disabled.
+# New uploads are stored outside public/ and served through /media.php.
+Require all denied
+Options -Indexes -ExecCGI

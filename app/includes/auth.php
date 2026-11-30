@@ -28,6 +28,7 @@ require_once __DIR__ . '/security.php';
 require_once __DIR__ . '/db.php';
 require_once __DIR__ . '/audit.php';
 require_once __DIR__ . '/password.php';
+require_once __DIR__ . '/http_security.php';
 
 session_bootstrap();
 
@@ -313,11 +314,12 @@ function auth_write_password(int $userId, string $hash, ?array $verified = null)
 function auth_finalize_verified_login(array $verified, ?string $replacementHash): ?array
 {
     $db = app_db();
+    $forUpdate = (string) $db->getAttribute(PDO::ATTR_DRIVER_NAME) === 'mysql' ? ' FOR UPDATE' : '';
     $db->beginTransaction();
     try {
         $stmt = $db->prepare(
             'SELECT id, name, email, password, role, avatar, status, session_version
-             FROM users WHERE id = ? FOR UPDATE'
+             FROM users WHERE id = ?' . $forUpdate
         );
         $stmt->execute([(int) $verified['id']]);
         $row = $stmt->fetch();
@@ -386,3 +388,7 @@ function auth_find_user_by_email(string $email): ?array
  * melakukannya sebelum markup apa pun.
  */
 current_user();
+
+// Every entry point that loads auth.php gets the central security headers.
+// (public/media.php sets its own stricter CSP because it serves raw images.)
+http_security_headers();

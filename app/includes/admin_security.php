@@ -2,6 +2,7 @@
 
 require_once __DIR__ . '/auth.php';
 require_once __DIR__ . '/security.php';
+require_once __DIR__ . '/http_security.php';
 
 function admin_account(PDO $pdo, bool $lock = false): array|false
 {
@@ -54,13 +55,19 @@ function admin_deny(string $action, int $code, string $reason): never
     });
 }
 
+function admin_csp(): string
+{
+    $nonce = admin_csp_nonce();
+    return "default-src 'none'; style-src 'nonce-$nonce'; script-src 'nonce-$nonce'; "
+        . "img-src 'self' data:; connect-src 'self'; form-action 'self'; "
+        . "base-uri 'none'; frame-ancestors 'none'";
+}
+
 function admin_bootstrap(): void
 {
-    header('Cache-Control: no-store');
-    header('X-Content-Type-Options: nosniff');
-    header('Referrer-Policy: no-referrer');
-    $nonce = admin_csp_nonce();
-    header("Content-Security-Policy: default-src 'none'; style-src 'nonce-$nonce'; script-src 'nonce-$nonce'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+    // Re-apply the central headers with the stricter admin CSP (same nonce as
+    // the one rendered into the admin view).
+    http_security_headers(['csp' => admin_csp()]);
 
     require_login();
     global $pdo;
@@ -77,8 +84,7 @@ function admin_bootstrap(): void
 
 function admin_csp_nonce(): string
 {
-    static $nonce;
-    return $nonce ??= base64_encode(random_bytes(18));
+    return csp_nonce();
 }
 
 function admin_post(array $fields): PDO

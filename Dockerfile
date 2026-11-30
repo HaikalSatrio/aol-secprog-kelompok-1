@@ -13,13 +13,41 @@ RUN apt-get update \
     && a2enmod rewrite headers \
     && rm -rf /var/lib/apt/lists/*
 
-# Secure PHP configurations for development & secure file upload
-RUN echo "file_uploads = On" >> /usr/local/etc/php/conf.d/custom.ini \
-    && echo "memory_limit = 256M" >> /usr/local/etc/php/conf.d/custom.ini \
-    && echo "upload_max_filesize = 5M" >> /usr/local/etc/php/conf.d/custom.ini \
-    && echo "post_max_size = 8M" >> /usr/local/etc/php/conf.d/custom.ini \
-    && echo "session.cookie_httponly = 1" >> /usr/local/etc/php/conf.d/custom.ini \
-    && echo "session.use_only_cookies = 1" >> /usr/local/etc/php/conf.d/custom.ini
+# Hardened PHP configuration (Section 2). display_errors is off for web
+# requests; application-level error handling writes details to the log only.
+RUN printf '%s\n' \
+        'expose_php = Off' \
+        'display_errors = Off' \
+        'display_startup_errors = Off' \
+        'log_errors = On' \
+        'html_errors = Off' \
+        'error_log = /dev/stderr' \
+        'allow_url_include = Off' \
+        'allow_url_fopen = Off' \
+        'cgi.fix_pathinfo = 0' \
+        'date.timezone = UTC' \
+        'file_uploads = On' \
+        'memory_limit = 256M' \
+        'upload_max_filesize = 5M' \
+        'post_max_size = 8M' \
+        'max_input_vars = 1000' \
+        'max_input_time = 60' \
+        'max_execution_time = 30' \
+        'session.use_strict_mode = 1' \
+        'session.use_only_cookies = 1' \
+        'session.use_trans_sid = 0' \
+        'session.cookie_httponly = 1' \
+        'session.cookie_samesite = Lax' \
+        'session.sid_length = 48' \
+        'session.sid_bits_per_character = 6' \
+        'session.gc_maxlifetime = 32400' \
+    > /usr/local/etc/php/conf.d/zz-security.ini
+
+# Apache hardening: no version banner, no TRACE, safe defaults. The CSP is
+# emitted per request by PHP so the nonce stays unique; Apache sets only the
+# static headers as defence in depth for static files.
+COPY docker/apache-security.conf /etc/apache2/conf-available/zz-security.conf
+RUN a2enconf zz-security
 
 WORKDIR /var/www/html
 
@@ -34,3 +62,5 @@ RUN mkdir -p /var/www/html/storage/avatars /var/www/html/storage/products \
 ENV APACHE_DOCUMENT_ROOT=/var/www/html/public
 RUN sed -ri 's!/var/www/html!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/sites-available/*.conf \
     && sed -ri 's!/var/www/!${APACHE_DOCUMENT_ROOT}!g' /etc/apache2/apache2.conf
+
+EXPOSE 80
