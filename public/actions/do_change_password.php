@@ -51,8 +51,11 @@ try {
         change_password_error('Terlalu banyak percobaan. Silakan coba lagi beberapa menit lagi.');
     }
 
-    $stmt = app_db()->prepare('SELECT password FROM users WHERE id = ? LIMIT 1');
-    $stmt->execute([$userId]);
+    $stmt = app_db()->prepare(
+        "SELECT id, password, session_version, role FROM users
+         WHERE id = ? AND session_version = ? AND status = 'active' AND role = ?"
+    );
+    $stmt->execute([$userId, (int) $_SESSION['sv'], $user['role']]);
     $row = $stmt->fetch();
 } catch (Throwable $e) {
     auth_unavailable('change_password_dependency_failure');
@@ -78,9 +81,10 @@ if ($policyErrors !== []) {
 }
 
 try {
-    auth_update_password($userId, $newPassword);
-    // Slot percobaan dikembalikan: bucket 'pwchange' hanya menghitung kegagalan.
-    auth_rate_limit_refund('pwchange', (string) $userId);
+    if (!auth_change_verified_password($row, $newPassword)) {
+        auth_audit('auth.password.change', 'denied', ['user_id' => $userId, 'reason' => 'stale_credentials']);
+        change_password_error('Status akun berubah. Silakan login kembali.');
+    }
 } catch (InvalidArgumentException $e) {
     change_password_error('Password tidak dapat diproses. Gunakan password yang lebih pendek.');
 } catch (Throwable $e) {

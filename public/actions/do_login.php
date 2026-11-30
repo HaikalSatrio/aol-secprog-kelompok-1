@@ -55,7 +55,7 @@ try {
     $ipBlocked = AUTH_RATE_LIMIT_IP_ENABLED
         && auth_rate_limit_reserve('ip', client_ip(), AUTH_RATE_LIMIT_IP_MAX, AUTH_RATE_LIMIT_WINDOW);
 
-    $accountBlocked = auth_rate_limit_reserve(
+    $accountBlocked = !$ipBlocked && auth_rate_limit_reserve(
         'account',
         $identifier,
         AUTH_RATE_LIMIT_ACCOUNT_MAX,
@@ -98,42 +98,40 @@ if (!$verified || $user === null || ($user['status'] ?? '') !== 'active') {
     login_error(LOGIN_GENERIC_ERROR);
 }
 
-// Autentikasi berhasil: kembalikan slot yang dipakai percobaan ini.
-try {
-    auth_rate_limit_refund('account', $identifier);
-    if (AUTH_RATE_LIMIT_IP_ENABLED) {
-        auth_rate_limit_refund('ip', client_ip());
-    }
-} catch (Throwable $e) {
-    error_log('[auth] refund rate limit gagal: ' . $e->getMessage());
-}
-
 // Upgrade hash lama hanya jika tidak ambigu (lihat auth_password_may_upgrade).
+$newHash = null;
 if (auth_password_needs_rehash((string) $user['password'])
     && auth_password_may_upgrade($password, (string) $user['password'])) {
     try {
         $newHash = auth_password_hash($password);
-        app_db()->prepare('UPDATE users SET password = ? WHERE id = ?')
-            ->execute([$newHash, (int) $user['id']]);
-        $user['password'] = $newHash;
-        auth_audit('auth.password.rehash', 'success', ['user_id' => (int) $user['id']]);
     } catch (Throwable $e) {
-        // Non-fatal: login tetap berjalan dengan hash lama.
         error_log('[auth] rehash gagal: ' . $e->getMessage());
     }
 }
 
-auth_touch_last_login((int) $user['id']);
+try {
+    $user = auth_finalize_verified_login($user, $newHash);
+} catch (Throwable $e) {
+    error_log('[auth] login finalization failed: ' . $e->getMessage());
+    auth_unavailable('login_dependency_failure');
+}
+if ($user === null) {
+    auth_audit('auth.login.failed', 'failed', ['reason' => 'stale_credentials', 'ip' => client_ip()]);
+    login_error(LOGIN_GENERIC_ERROR);
+}
+
+$intended = auth_safe_local_path($_SESSION['intended_url'] ?? null);
 auth_login_user($user);
+auth_touch_last_login((int) $user['id']);
+if ($newHash !== null) {
+    auth_audit('auth.password.rehash', 'success', ['user_id' => (int) $user['id']]);
+}
 
 auth_audit('auth.login.success', 'success', [
     'user_id' => (int) $user['id'],
     'role'    => (string) $user['role'],
     'ip'      => client_ip(),
 ]);
-
-$intended = auth_safe_local_path($_SESSION['intended_url'] ?? null);
-unset($_SESSION['intended_url']);
 
 header('Location: ' . ($intended ?? '/index.php'));
 exit;

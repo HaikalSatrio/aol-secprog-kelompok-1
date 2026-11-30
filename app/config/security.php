@@ -12,6 +12,34 @@
 if (!defined('AUTH_CONFIG_LOADED')) {
     define('AUTH_CONFIG_LOADED', true);
 
+    function auth_config_bool(string $name, bool $default): bool
+    {
+        $value = getenv($name);
+        if ($value === false) {
+            return $default;
+        }
+        $parsed = filter_var($value, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE);
+        if ($parsed === null || trim($value) === '') {
+            error_log('[auth] Invalid boolean configuration: ' . $name);
+            return $default;
+        }
+        return $parsed;
+    }
+
+    function auth_config_rate_int(string $name, int $default, int $max): int
+    {
+        $value = getenv($name);
+        if ($value === false) {
+            return $default;
+        }
+        $parsed = filter_var($value, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => $max]]);
+        if ($parsed === false) {
+            error_log('[auth] Invalid rate limit configuration: ' . $name);
+            return $default;
+        }
+        return $parsed;
+    }
+
     // ---------------------------------------------------------------- session
     define('AUTH_SESSION_NAME', 'SHOPSESSID');
     // Timeout dapat dioverride untuk pengujian otomatis (default sesuai keputusan owner).
@@ -19,7 +47,8 @@ if (!defined('AUTH_CONFIG_LOADED')) {
     define('AUTH_SESSION_ABSOLUTE_TIMEOUT', (int) (getenv('AUTH_SESSION_ABSOLUTE_TIMEOUT') ?: 28800)); // 8 jam
 
     // Percayai X-Forwarded-Proto hanya jika di belakang reverse proxy terpercaya.
-    define('AUTH_TRUST_PROXY', filter_var(getenv('AUTH_TRUST_PROXY') ?: '0', FILTER_VALIDATE_BOOLEAN));
+    define('AUTH_TRUST_PROXY', auth_config_bool('AUTH_TRUST_PROXY', false));
+    define('AUTH_TRUSTED_PROXY_IPS', array_map('trim', explode(',', getenv('AUTH_TRUSTED_PROXY_IPS') ?: '')));
 
     // --------------------------------------------------------------- password
     define('AUTH_PASSWORD_MIN_LENGTH', 15);
@@ -46,19 +75,19 @@ if (!defined('AUTH_CONFIG_LOADED')) {
     define('AUTH_ARGON2_THREADS', (int) (getenv('AUTH_ARGON2_THREADS') ?: 2));
 
     // ----------------------------------------------------------- rate limiting
-    define('AUTH_RATE_LIMIT_ENABLED', filter_var(getenv('AUTH_RATE_LIMIT_ENABLED') ?: '1', FILTER_VALIDATE_BOOLEAN));
-    define('AUTH_RATE_LIMIT_ACCOUNT_MAX', (int) (getenv('AUTH_RATE_LIMIT_ACCOUNT_MAX') ?: 10));
-    define('AUTH_RATE_LIMIT_IP_MAX', (int) (getenv('AUTH_RATE_LIMIT_IP_MAX') ?: 20));
-    define('AUTH_RATE_LIMIT_WINDOW', (int) (getenv('AUTH_RATE_LIMIT_WINDOW') ?: 900)); // 15 menit
-    // Per-IP throttle dapat dimatikan pada lingkungan NAT bersama yang agresif.
-    define('AUTH_RATE_LIMIT_IP_ENABLED', filter_var(getenv('AUTH_RATE_LIMIT_IP_ENABLED') ?: '1', FILTER_VALIDATE_BOOLEAN));
+    define('AUTH_RATE_LIMIT_ENABLED', auth_config_bool('AUTH_RATE_LIMIT_ENABLED', true));
+    define('AUTH_RATE_LIMIT_ACCOUNT_MAX', auth_config_rate_int('AUTH_RATE_LIMIT_ACCOUNT_MAX', 10, 2147483647));
+    define('AUTH_RATE_LIMIT_IP_MAX', auth_config_rate_int('AUTH_RATE_LIMIT_IP_MAX', 20, 2147483647));
     define('AUTH_RATE_LIMIT_RETENTION', 86400); // purge bucket > 24 jam
+    define('AUTH_RATE_LIMIT_WINDOW', auth_config_rate_int('AUTH_RATE_LIMIT_WINDOW', 900, AUTH_RATE_LIMIT_RETENTION));
+    // Per-IP throttle dapat dimatikan pada lingkungan NAT bersama yang agresif.
+    define('AUTH_RATE_LIMIT_IP_ENABLED', auth_config_bool('AUTH_RATE_LIMIT_IP_ENABLED', true));
 
     // Pembatasan pendaftaran akun baru per IP (anti mass-registration).
     // Nilai sengaja besar agar demo/kelas dari satu NAT tidak terganggu;
     // dimatikan dengan AUTH_RATE_LIMIT_REGISTER_ENABLED=0.
-    define('AUTH_RATE_LIMIT_REGISTER_ENABLED', filter_var(getenv('AUTH_RATE_LIMIT_REGISTER_ENABLED') ?: '1', FILTER_VALIDATE_BOOLEAN));
-    define('AUTH_RATE_LIMIT_REGISTER_MAX', (int) (getenv('AUTH_RATE_LIMIT_REGISTER_MAX') ?: 50));
+    define('AUTH_RATE_LIMIT_REGISTER_ENABLED', auth_config_bool('AUTH_RATE_LIMIT_REGISTER_ENABLED', true));
+    define('AUTH_RATE_LIMIT_REGISTER_MAX', auth_config_rate_int('AUTH_RATE_LIMIT_REGISTER_MAX', 50, 2147483647));
 
     // ---------------------------------------------------------------- helpers
     // Kunci untuk pseudonimisasi identifier pada tabel login_attempts.

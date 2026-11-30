@@ -105,6 +105,13 @@ function auth_password_may_upgrade(string $password, string $legacyHash): bool
 
 function auth_password_needs_rehash(string $hash): bool
 {
+    if (auth_password_uses_bcrypt()) {
+        $info = password_get_info($hash);
+        if (in_array($info['algoName'], ['argon2i', 'argon2id'], true)
+            || ($info['algoName'] === 'bcrypt' && $info['options']['cost'] >= AUTH_BCRYPT_COST)) {
+            return false;
+        }
+    }
     return password_needs_rehash($hash, auth_password_algo(), auth_password_options());
 }
 

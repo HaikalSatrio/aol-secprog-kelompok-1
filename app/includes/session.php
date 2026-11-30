@@ -8,6 +8,25 @@
 
 require_once __DIR__ . '/../config/security.php';
 
+function auth_address(?string $address): ?string
+{
+    if ($address === null || filter_var($address, FILTER_VALIDATE_IP) === false) {
+        return null;
+    }
+    $binary = inet_pton($address);
+    if (strlen($binary) === 16 && substr($binary, 0, 12) === str_repeat("\0", 10) . "\xff\xff") {
+        $binary = substr($binary, 12);
+    }
+    return inet_ntop($binary);
+}
+
+function auth_request_from_trusted_proxy(): bool
+{
+    $peer = auth_address($_SERVER['REMOTE_ADDR'] ?? null);
+    return AUTH_TRUST_PROXY && $peer !== null
+        && in_array($peer, array_map('auth_address', AUTH_TRUSTED_PROXY_IPS), true);
+}
+
 /**
  * Apakah request berjalan melalui HTTPS?
  * Header proxy hanya dipercaya jika AUTH_TRUST_PROXY diaktifkan secara eksplisit.
@@ -20,7 +39,7 @@ function auth_request_is_https(): bool
     if ((int) ($_SERVER['SERVER_PORT'] ?? 0) === 443) {
         return true;
     }
-    if (AUTH_TRUST_PROXY) {
+    if (auth_request_from_trusted_proxy()) {
         $proto = strtolower(trim((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')));
         if ($proto === 'https') {
             return true;
@@ -50,8 +69,10 @@ function session_bootstrap(): void
     ini_set('session.cookie_httponly', '1');
     ini_set('session.cookie_samesite', 'Lax');
     ini_set('session.cookie_secure', $secure ? '1' : '0');
-    ini_set('session.sid_length', '48');
-    ini_set('session.sid_bits_per_character', '6');
+    if (PHP_VERSION_ID < 80400) {
+        ini_set('session.sid_length', '48');
+        ini_set('session.sid_bits_per_character', '6');
+    }
     // gc_maxlifetime HARUS lebih besar dari batas idle/absolut. Jika sama,
     // handler session membuang data lebih dulu sehingga pemeriksaan timeout
     // aplikasi tidak pernah berjalan dan pengguna tidak mendapat notifikasi.

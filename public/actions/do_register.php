@@ -58,6 +58,7 @@ if ($policyErrors !== []) {
 // validasi sehingga spam validasi tidak menghabiskan kuota pengguna sah.
 if (AUTH_RATE_LIMIT_REGISTER_ENABLED) {
     try {
+        auth_rate_limit_cleanup();
         $registerBlocked = auth_rate_limit_reserve(
             'register',
             client_ip(),

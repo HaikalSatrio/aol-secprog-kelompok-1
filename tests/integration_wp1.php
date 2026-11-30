@@ -308,11 +308,12 @@ check('AUTH-GENERIC-WRONG', 'Password salah ditolak', $resWrong['status'] === 30
 
 $pdoReady = $dbReady;
 if ($pdoReady) {
-    // bandingkan pesan flash yang tersimpan pada session tidak dapat dibaca langsung;
-    // bandingkan perilaku HTTP (status + Location + tidak ada kebocoran teks).
+    $expected = 'Email atau password tidak valid.';
     check('AUTH-GENERIC-MSG', 'Tidak ada pesan pembeda pada respons',
         str_contains($resUnknown['headers'], 'Location: /login.php')
-        && str_contains($resWrong['headers'], 'Location: /login.php'));
+        && str_contains($resWrong['headers'], 'Location: /login.php')
+        && str_contains($a->get('/login.php')['body'], $expected)
+        && str_contains($b->get('/login.php')['body'], $expected));
 }
 
 // akun suspended: pesan harus generik
@@ -333,7 +334,8 @@ if ($dbReady) {
     check('AUTH-SUSPENDED', 'Akun suspended dengan password benar tetap ditolak',
         $resSusp['status'] === 302 && !$s2->isAuthenticated());
     check('AUTH-SUSPENDED-GENERIC', 'Respons suspended identik dengan kredensial salah',
-        str_contains($resSusp['headers'], 'Location: /login.php'));
+        str_contains($resSusp['headers'], 'Location: /login.php')
+        && str_contains($s2->get('/login.php')['body'], 'Email atau password tidak valid.'));
 
     $pdo->prepare('UPDATE users SET status = ? WHERE email = ?')->execute(['active', $emailSuspend]);
 }
@@ -373,20 +375,27 @@ if ($dbReady) {
 // ============================================================ 5. SESSION
 reset_limits();
 $fix = new Http($base);
-// Tanam session ID yang dipilih penyerang.
+// Kirim cookie secara eksplisit agar fixture berlaku pada setiap host lokal.
 $chosen = 'attackerchosen' . str_repeat('0', 20);
-file_put_contents($fix->jar, "# Netscape HTTP Cookie File\nlocalhost\tFALSE\t/\tFALSE\t0\tSHOPSESSID\t$chosen\n");
-$token = $fix->csrf('/login.php');
+$loginForm = $fix->request('GET', '/login.php', null, ['Cookie: SHOPSESSID=' . $chosen]);
+preg_match('/^Set-Cookie: SHOPSESSID=([^;\r\n]+)/mi', $loginForm['headers'], $before);
+preg_match('/name="csrf_token" value="([a-f0-9]{64})"/', $loginForm['body'], $token);
 $res = $fix->post('/actions/do_login.php', [
-    'csrf_token' => $token, 'email' => 'admin@shopsecure.com', 'password' => $adminPw ?? '',
+    'csrf_token' => $token[1] ?? '', 'email' => 'admin@shopsecure.com', 'password' => $adminPw ?? '',
 ]);
-$jarContents = (string) file_get_contents($fix->jar);
+preg_match('/^Set-Cookie: SHOPSESSID=([^;\r\n]+)/mi', $res['headers'], $after);
 check('SESSION-FIXATION', 'Session ID pilihan penyerang tidak dipertahankan',
-    $res['status'] === 302 && !str_contains($jarContents, $chosen));
+    $loginForm['status'] === 200 && isset($before[1], $after[1])
+    && $before[1] !== $chosen && $after[1] !== $before[1] && $after[1] !== $chosen
+    && $res['status'] === 302 && $fix->isAuthenticated());
 
-$reuse = new Http($base);
-file_put_contents($reuse->jar, "# Netscape HTTP Cookie File\nlocalhost\tFALSE\t/\tFALSE\t0\tSHOPSESSID\t$chosen\n");
-check('SESSION-FIXATION-REUSE', 'Session ID lama tidak terautentikasi', !$reuse->isAuthenticated());
+$oldSessionBlocked = true;
+foreach ([$chosen, $before[1] ?? ''] as $oldSid) {
+    $oldResponse = (new Http($base))->request('GET', '/change-password.php', null, ['Cookie: SHOPSESSID=' . $oldSid]);
+    $oldSessionBlocked = $oldSessionBlocked && $oldSid !== '' && $oldResponse['status'] === 302
+        && str_contains($oldResponse['headers'], 'Location: /login.php');
+}
+check('SESSION-FIXATION-REUSE', 'Session ID lama tidak terautentikasi', $oldSessionBlocked);
 
 // cookie attributes
 $cookieRes = (new Http($base))->get('/login.php');
@@ -445,8 +454,8 @@ if (!$dbReady) {
         $resBlocked['status'] === 302 && !$h->isAuthenticated(),
         'attempt_count=' . ($bucket[0]['attempt_count'] ?? 'n/a'));
 
-    // tidak ada lockout permanen: setelah bucket direset, login berhasil
-    reset_limits();
+    // Geser waktu mulai fixture agar jalur expiry produksi benar-benar dipakai.
+    db()->exec("UPDATE login_attempts SET window_started_at = NOW() - INTERVAL 901 SECOND WHERE scope='account'");
     $h = new Http($base);
     $h->login($emailRl, $strongPw);
     check('RATE-NO-PERMA-LOCK', 'Tidak ada lockout permanen setelah window/bucket direset', $h->isAuthenticated());
@@ -459,11 +468,11 @@ if (!$dbReady) {
     }
     $h = new Http($base);
     $h->login($emailRl, $strongPw);
-    check('RATE-IP', 'Throttle per IP aktif setelah 20 kegagalan', !$h->isAuthenticated());
+    check('RATE-IP', 'Throttle per IP aktif dan tidak membuat bucket akun baru setelah batas IP',
+        !$h->isAuthenticated() && count(q("SELECT id FROM login_attempts WHERE scope='account'")) === 20);
 
-    // konkuren: 30 request paralel dari 30 sesi berbeda (masing-masing dengan
-    // CSRF token valid) menyerang bucket akun yang sama. Session file terpisah
-    // sehingga tidak ada serialisasi lock PHP session.
+    // 30 sesi independen dengan kredensial fixture yang benar. Hitung hasil
+    // admission aktual melalui redirect sukses, bukan counter saja.
     reset_limits();
     $target = $emailRl;
     $multi = curl_multi_init();
@@ -478,19 +487,22 @@ if (!$dbReady) {
         $ch = curl_init($base . '/actions/do_login.php');
         curl_setopt_array($ch, [
             CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_HEADER         => true,
             CURLOPT_POST           => true,
             CURLOPT_TIMEOUT        => 30,
             CURLOPT_COOKIEFILE     => $worker->jar,
             CURLOPT_COOKIEJAR      => $worker->jar,
             CURLOPT_POSTFIELDS     => http_build_query([
-                'csrf_token' => $token, 'email' => $target, 'password' => 'parallel-wrong-' . $i,
+                'csrf_token' => $token, 'email' => $target, 'password' => $strongPw,
             ]),
         ]);
         curl_multi_add_handle($multi, $ch);
         $handles[] = $ch;
     }
 
-    $bodies = [];
+    $admitted = 0;
+    $denied = 0;
+    $unexpected = 0;
     do {
         $status = curl_multi_exec($multi, $running);
         if ($running) {
@@ -498,7 +510,18 @@ if (!$dbReady) {
         }
     } while ($running > 0 && $status === CURLM_OK);
     foreach ($handles as $ch) {
-        $bodies[] = (string) curl_multi_getcontent($ch);
+        $response = (string) curl_multi_getcontent($ch);
+        $code = curl_getinfo($ch, CURLINFO_HTTP_CODE);
+        if (str_contains($response, 'Fatal error') || str_contains($response, 'Stack trace')
+            || str_contains($response, 'tidak tersedia')) {
+            $unexpected++;
+        } elseif ($code === 302 && preg_match('/^Location: \/index\.php\r?$/mi', $response)) {
+            $admitted++;
+        } elseif ($code === 302 && preg_match('/^Location: \/login\.php\r?$/mi', $response)) {
+            $denied++;
+        } else {
+            $unexpected++;
+        }
         curl_multi_remove_handle($multi, $ch);
         curl_close($ch);
     }
@@ -506,24 +529,17 @@ if (!$dbReady) {
 
     $bucket = q("SELECT attempt_count FROM login_attempts WHERE scope='account' LIMIT 1");
     $count = (int) ($bucket[0]['attempt_count'] ?? -1);
-    check('RATE-CONCURRENT-BOUND', 'Batas akun tercapai pada request paralel (tidak under-count)',
-        $count >= 10 && $count <= 30, 'attempt_count=' . $count);
+    check('RATE-CONCURRENT-BOUND', 'Tepat 10 login berhasil dari 30 request konkuren',
+        count($handles) === 30 && $count === 10 && $admitted === 10 && $denied === 20,
+        "counter=$count admitted=$admitted denied=$denied");
 
     $h = new Http($base);
     $h->login($emailRl, $strongPw);
     check('RATE-CONCURRENT-BLOCKED', 'Password benar tetap diblokir setelah banjir paralel',
         !$h->isAuthenticated());
 
-    // Tidak ada respons 5xx / kebocoran stack trace pada request paralel.
-    $serverErrors = 0;
-    foreach ($bodies as $b) {
-        if (str_contains($b, 'Fatal error') || str_contains($b, 'Stack trace')
-            || str_contains($b, 'tidak tersedia')) {
-            $serverErrors++;
-        }
-    }
-    check('RATE-CONCURRENT-NO-500', 'Tidak ada error server pada request paralel', $serverErrors === 0,
-        'error=' . $serverErrors);
+    check('RATE-CONCURRENT-NO-500', 'Seluruh request konkuren menerima respons login yang terdefinisi',
+        $unexpected === 0, 'unexpected=' . $unexpected);
 }
 
 // ============================================================ 8. GANTI PASSWORD & REVOKE
@@ -627,8 +643,13 @@ if ($sellerPw === null || !$dbReady) {
 } else {
     reset_limits();
     $sh = new Http($base);
-    $sh->login('seller@shopsecure.com', $sellerPw);
-    check('SELLER-LOGIN', 'Login seller seed berhasil', $sh->isAuthenticated());
+    $sellerDestination = '/views/seller/edit.php?id=1';
+    $sellerGuest = $sh->get($sellerDestination);
+    $sellerLogin = $sh->login('seller@shopsecure.com', $sellerPw);
+    check('SELLER-LOGIN', 'Login seller seed berhasil dan tujuan edit produk dipulihkan',
+        $sellerGuest['status'] === 302 && str_contains($sellerGuest['headers'], 'Location: /login.php')
+        && $sellerLogin['status'] === 302 && str_contains($sellerLogin['headers'], 'Location: ' . $sellerDestination)
+        && $sh->isAuthenticated() && str_contains($sh->get($sellerDestination)['body'], '/actions/do_update_product.php'));
 
     $page = $sh->get('/views/seller/index.php');
     check('SELLER-PAGE', 'Dashboard seller dapat diakses', $page['status'] === 200, 'status=' . $page['status']);
@@ -655,13 +676,28 @@ if ($sellerPw === null || !$dbReady) {
     check('SELLER-UPDATE', 'Seller dapat mengubah produk', $res['status'] === 302
         && (float) ($row[0]['price'] ?? 0) === 13000.0 && (int) ($row[0]['stock'] ?? 0) === 9);
 
-    // IDOR: ubah produk seller lain (seed product id=1 milik seller 2; seller seed juga id 2)
+    // Gunakan produk sungguhan dengan pemilik kedua dan bandingkan seluruh row.
+    $secondSeller = q('SELECT id FROM users WHERE email = ? AND role = ?', [$emailSeller, 'seller']);
+    $fixture = db()->prepare(
+        'INSERT INTO products (seller_id, category_id, name, description, price, stock) VALUES (?, 1, ?, ?, 123, 2)'
+    );
+    $foreignName = 'Foreign WP1 Fixture ' . $stamp;
+    $fixture->execute([(int) ($secondSeller[0]['id'] ?? 0), $foreignName, 'Private edit fixture']);
+    $foreignId = (int) db()->lastInsertId();
+    $foreignBefore = q('SELECT * FROM products WHERE id = ?', [$foreignId]);
+    $foreignPage = $sh->get('/views/seller/edit.php?id=' . $foreignId);
     $res = $sh->post('/actions/do_update_product.php', [
-        'csrf_token' => $token, 'id' => '999999', 'name' => 'nope',
+        'csrf_token' => $token, 'id' => (string) $foreignId, 'name' => 'nope',
         'description' => '', 'category_id' => '1', 'price' => '1', 'stock' => '1',
     ]);
-    check('SELLER-IDOR-NOOP', 'Update produk yang tidak dimiliki tidak mengubah data',
-        q('SELECT id FROM products WHERE name = ?', ['nope']) === []);
+    $foreignAfterUpdate = q('SELECT * FROM products WHERE id = ?', [$foreignId]);
+    $delete = $sh->post('/actions/do_delete_product.php', ['csrf_token' => $token, 'id' => (string) $foreignId]);
+    check('SELLER-IDOR-NOOP', 'Seller lain tidak boleh membaca form edit, mengubah, atau menghapus produk',
+        $foreignBefore !== [] && str_contains($foreignPage['body'], 'Product not found or access denied.')
+        && !str_contains($foreignPage['body'], $foreignName)
+        && $res['status'] === 302 && $delete['status'] === 302
+        && $foreignAfterUpdate === $foreignBefore && q('SELECT * FROM products WHERE id = ?', [$foreignId]) === $foreignBefore,
+        'read=' . $foreignPage['status'] . ' update=' . $res['status'] . ' delete=' . $delete['status']);
 
     // SQLi pada id
     $res = $sh->post('/actions/do_delete_product.php', ['csrf_token' => $token, 'id' => '1 OR 1=1']);

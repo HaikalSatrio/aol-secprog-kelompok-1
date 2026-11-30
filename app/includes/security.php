@@ -67,24 +67,17 @@ function require_method(string ...$methods): void {
 /**
  * Alamat IP klien.
  *
- * X-Forwarded-For hanya dibaca bila AUTH_TRUST_PROXY aktif (reverse proxy
- * terpercaya). Header yang dikontrol klien tidak pernah dipercaya secara
- * default.
+ * Proxy yang terdaftar harus menimpa X-Forwarded-For dengan satu alamat.
  */
 function client_ip(): string {
-    $remote = (string) ($_SERVER['REMOTE_ADDR'] ?? '');
-
-    if (AUTH_TRUST_PROXY) {
-        $forwarded = (string) ($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '');
-        if ($forwarded !== '') {
-            $first = trim(explode(',', $forwarded)[0]);
-            if (filter_var($first, FILTER_VALIDATE_IP) !== false) {
-                return $first;
-            }
+    if (auth_request_from_trusted_proxy()) {
+        $forwarded = auth_address(trim((string) ($_SERVER['HTTP_X_FORWARDED_FOR'] ?? '')));
+        if ($forwarded !== null) {
+            return $forwarded;
         }
     }
 
-    return filter_var($remote, FILTER_VALIDATE_IP) !== false ? $remote : '0.0.0.0';
+    return auth_address($_SERVER['REMOTE_ADDR'] ?? null) ?? '0.0.0.0';
 }
 
 /**
@@ -110,6 +103,19 @@ function auth_safe_local_path(?string $path): ?string {
     }
     if (!preg_match('#^/[A-Za-z0-9\-._~!$&\'()*+,;=:@/%?]*$#', $path)) {
         return null;
+    }
+    if (preg_match('/%(?![a-f0-9]{2})/i', $path)
+        || preg_match('/[\x00-\x1F\x7F]/', rawurldecode($path))) {
+        return null;
+    }
+    $decoded = explode('?', $path, 2)[0];
+    while (($next = rawurldecode($decoded)) !== $decoded) {
+        if (str_starts_with($next, '//') || str_contains($next, '\\')
+            || preg_match('/[\x00-\x1F\x7F]/', $next)
+            || preg_match('#(?:^|/)\.{1,2}(?:/|$)#', $next)) {
+            return null;
+        }
+        $decoded = $next;
     }
     return $path;
 }

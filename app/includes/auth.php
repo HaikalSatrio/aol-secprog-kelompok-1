@@ -216,7 +216,9 @@ function auth_login_user(array $row): void
     session_bootstrap();
 
     // Regenerasi ID sebelum menulis identitas: mencegah session fixation.
-    session_regenerate_id(true);
+    if (!session_regenerate_id(true)) {
+        auth_unavailable('session_rotation_failed');
+    }
 
     $_SESSION = [];
 
@@ -269,23 +271,79 @@ function auth_revoke_sessions(int $userId): void
  */
 function auth_update_password(int $userId, string $newPassword): void
 {
-    $hash = auth_password_hash($newPassword);
-    $db = app_db();
+    if (!auth_write_password($userId, auth_password_hash($newPassword))) {
+        throw new RuntimeException('User not found or password update rejected.');
+    }
+}
 
+/**
+ * Ubah password hanya bila snapshot yang sudah diverifikasi masih berlaku.
+ * Hash baru dihitung sebelum UPDATE mengambil row lock.
+ */
+function auth_change_verified_password(array $verified, string $newPassword): bool
+{
+    return auth_write_password((int) $verified['id'], auth_password_hash($newPassword), $verified);
+}
+
+/**
+ * Satu UPDATE InnoDB mengubah hash dan mencabut sesi secara atomik. Jika
+ * pemanggil WP2 sudah membuka transaksi, perubahan mengikuti transaksi itu.
+ */
+function auth_write_password(int $userId, string $hash, ?array $verified = null): bool
+{
+    $sql = 'UPDATE users
+            SET password = ?, password_changed_at = NOW(), session_version = session_version + 1
+            WHERE id = ?';
+    $params = [$hash, $userId];
+    if ($verified !== null) {
+        $sql .= " AND session_version = ? AND status = 'active' AND role = ?
+                  AND CAST(password AS BINARY) = CAST(? AS BINARY)";
+        array_push($params, (int) $verified['session_version'], $verified['role'], $verified['password']);
+    }
+
+    $stmt = app_db()->prepare($sql);
+    $stmt->execute($params);
+    return $stmt->rowCount() === 1;
+}
+
+/**
+ * Periksa ulang snapshot verifikasi di bawah row lock sebelum menerima login.
+ * Operasi KDF sudah selesai. Versi yang dikembalikan tetap versi terverifikasi.
+ */
+function auth_finalize_verified_login(array $verified, ?string $replacementHash): ?array
+{
+    $db = app_db();
     $db->beginTransaction();
     try {
         $stmt = $db->prepare(
-            'UPDATE users
-             SET password = ?, password_changed_at = NOW(), session_version = session_version + 1
-             WHERE id = ?'
+            'SELECT id, name, email, password, role, avatar, status, session_version
+             FROM users WHERE id = ? FOR UPDATE'
         );
-        $stmt->execute([$hash, $userId]);
+        $stmt->execute([(int) $verified['id']]);
+        $row = $stmt->fetch();
+        if (!$row || $row['status'] !== 'active' || $row['role'] !== $verified['role']
+            || (int) $row['session_version'] !== (int) $verified['session_version']
+            || !hash_equals($verified['password'], $row['password'])) {
+            $db->rollBack();
+            return null;
+        }
 
-        if ($stmt->rowCount() < 1) {
-            throw new RuntimeException('User not found or password update rejected.');
+        if ($replacementHash !== null) {
+            $stmt = $db->prepare(
+                "UPDATE users SET password = ?
+                 WHERE id = ? AND session_version = ? AND status = 'active'
+                   AND CAST(password AS BINARY) = CAST(? AS BINARY)"
+            );
+            $stmt->execute([$replacementHash, (int) $row['id'], (int) $verified['session_version'], $verified['password']]);
+            if ($stmt->rowCount() !== 1) {
+                $db->rollBack();
+                return null;
+            }
         }
 
         $db->commit();
+        unset($row['password']);
+        return $row;
     } catch (Throwable $e) {
         if ($db->inTransaction()) {
             $db->rollBack();

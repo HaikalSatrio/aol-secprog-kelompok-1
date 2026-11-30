@@ -147,10 +147,11 @@ CODE2=$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR2" -c "$JAR2" \
     --data-urlencode "email=admin@shopsecure.com" \
     --data-urlencode "password=$PW" \
     "http://localhost:$PORT/actions/do_login.php")
-if [ "$CODE2" = "302" ]; then
+PROTECTED=$(curl -s -o /dev/null -w '%{http_code}' -b "$JAR2" "http://localhost:$PORT/change-password.php")
+if [ "$CODE2" = "302" ] && [ "$PROTECTED" = "200" ]; then
     ok "FRESH-LOGIN" "login kredensial seed berhasil setelah migrasi"
 else
-    bad "FRESH-LOGIN" "status=$CODE2"
+    bad "FRESH-LOGIN" "login=$CODE2 protected=$PROTECTED (diharapkan 302 dan 200)"
 fi
 
 echo

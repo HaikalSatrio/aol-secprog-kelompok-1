@@ -68,14 +68,16 @@ mysql -u <user> -p aol_secprog < database/migrations/001_auth_session.sql
 - Data lama dipertahankan; `session_version` terisi otomatis lewat `DEFAULT 0`.
 - Verifikasi pasca-migrasi tersedia sebagai komentar di akhir file migrasi.
 
-Perilaku bila migrasi belum diterapkan: **fail closed** — setiap jalur autentikasi
-menjawab `503` dengan pesan generik ("Layanan autentikasi sementara tidak tersedia"),
-tanpa detail internal, tanpa fallback ke kredensial lama. Terbukti oleh
-`tests/migration_wp1.sh` (kasus `NO-MIGRATION-FAIL-CLOSED`).
+Login tanpa migrasi menolak autentikasi dengan respons 503 generik. Halaman
+terproteksi tetap menolak sesi yang gagal divalidasi. Jika koneksi gagal sebelum
+PDO tersedia, konfigurasi DB bersama masih bisa mengakhiri request sendiri.
 
-Concurrency: bucket rate limit di-update lewat satu statement
-`INSERT ... ON DUPLICATE KEY UPDATE` atomik (row lock InnoDB), sehingga request
-paralel tidak dapat melewati batas maupun saling menimpa.
+Reservasi rate limit memakai satu UPSERT bersyarat. Hasil affected rows
+menentukan keputusan request tersebut. Pertahankan `PDO::MYSQL_ATTR_FOUND_ROWS`
+nonaktif agar bucket penuh menghasilkan nol perubahan. Login memeriksa bucket
+IP sebelum bucket akun. Setiap reservasi yang diterima memakai satu slot hingga
+window habis, termasuk login berhasil. Pada NAT bersama, sesuaikan ambang IP
+dengan jumlah peserta yang diizinkan.
 
 ## 4. Kontrak helper bersama
 
@@ -99,7 +101,7 @@ Kontrak baru (dipakai lintas WP):
 | `auth_login_user(array $row): void` | Membangun sesi terautentikasi; **wajib** `session_version` dari DB; regenerasi ID + rotasi CSRF |
 | `auth_logout_current(): void` | Logout aman (destroy + hapus cookie) |
 | `auth_revoke_sessions(int $userId): void` | Naikkan `session_version` — **kontrak pencabutan untuk WP2 (reset password) dan WP5 (suspend/ubah role)** |
-| `auth_update_password(int $userId, string $newPassword): void` | Hash baru + `password_changed_at` + bump `session_version` dalam SATU transaksi |
+| `auth_update_password(int $userId, string $newPassword): void` | Reset WP2. Satu UPDATE atomik untuk hash, tanggal perubahan dan versi. Mengikuti transaksi pemanggil bila ada. |
 | `auth_touch_last_login(int $userId): void` | Non-fatal |
 | `auth_find_user_by_email(string $email): ?array` | Termasuk kolom `password`, `status`, `session_version` |
 | `auth_unavailable(string $reason): never` | Fail closed 503 + audit |
@@ -110,7 +112,7 @@ Kontrak baru (dipakai lintas WP):
 | `csrf_rotate(): void` | Wajib dipanggil setelah login/logout/ganti password |
 | `require_method(string ...$methods): void` | 405 bila metode tak sesuai |
 | `auth_require_csrf(string $msg): void` | 403 generik bila CSRF gagal |
-| `client_ip(): string` | `X-Forwarded-For` hanya dibaca bila `AUTH_TRUST_PROXY=1` |
+| `client_ip(): string` | Alamat peer atau satu alamat yang dipasok proxy terdaftar |
 | `auth_safe_local_path(?string $path): ?string` | Validasi redirect lokal (anti open redirect) |
 | `session_bootstrap(): void` | Satu-satunya jalur `session_start()` |
 
@@ -118,7 +120,7 @@ Aturan pencabutan sesi (disetujui owner):
 
 1. Ganti password → bump `session_version` (atomik dengan update hash) → **semua** sesi
    berakhir, termasuk sesi yang memicu perubahan; pengguna diarahkan ke `/login.php`.
-2. Reset password (WP2) → panggil `auth_revoke_sessions($userId)` setelah hash diperbarui.
+2. Reset password (WP2) → `auth_update_password($userId, $newPassword)` memperbarui hash dan versi sesi secara atomik.
 3. Suspensi/perubahan role (WP5) → ubah `users.status`/`users.role` lalu panggil
    `auth_revoke_sessions($userId)`. Suspensi juga berlaku tanpa bump: `current_user()`
    menolak sesi bila `status !== 'active'` dan role selalu dibaca ulang dari DB.
@@ -135,19 +137,22 @@ Aturan pencabutan sesi (disetujui owner):
 | `AUTH_BCRYPT_COST` | 12 | Hasil benchmark |
 | `AUTH_ARGON2_MEMORY_COST / _TIME_COST / _THREADS` | 65536 / 5 / 2 | Hasil benchmark |
 | `AUTH_FORCE_BCRYPT` | 0 | Uji jalur bcrypt |
-| `AUTH_RATE_LIMIT_ACCOUNT_MAX` | 10 | Gagal per akun per window |
-| `AUTH_RATE_LIMIT_IP_MAX` | 20 | Gagal per IP per window |
-| `AUTH_RATE_LIMIT_WINDOW` | 900 | Window (detik) |
+| `AUTH_RATE_LIMIT_ACCOUNT_MAX` | 10 | Percobaan login per akun dan percobaan ganti password per ID |
+| `AUTH_RATE_LIMIT_IP_MAX` | 20 | Percobaan login per IP per window |
+| `AUTH_RATE_LIMIT_WINDOW` | 900 | Window dalam detik, maksimum 86.400 |
 | `AUTH_RATE_LIMIT_IP_ENABLED` | 1 | Bisa dimatikan pada NAT kampus yang agresif |
 | `AUTH_RATE_LIMIT_ENABLED` | 1 | Master switch |
-| `AUTH_TRUST_PROXY` | 0 | Percaya `X-Forwarded-*` |
+| `AUTH_RATE_LIMIT_REGISTER_ENABLED / _MAX` | 1 / 50 | Pembatas percobaan registrasi per IP |
+| `AUTH_TRUST_PROXY` | 0 | Aktifkan pembacaan header pada proxy terdaftar |
+| `AUTH_TRUSTED_PROXY_IPS` | kosong | IP peer proxy dipisah koma. Ingress harus menimpa XFF dan XFP. |
 | `AUTH_HASH_KEY` | nilai dev | Kunci HMAC identifier rate limit — **ganti di produksi** |
 
 ## 6. Integrasi untuk WP2–WP5
 
-- **WP2 (reset password):** gunakan `auth_password_policy_errors()` +
-  `auth_password_hash()` + `auth_update_password()` (sudah bump `session_version`).
-  Jangan menulis `UPDATE users SET password=...` langsung.
+- **WP2 (reset password):** gunakan `auth_password_policy_errors()` dan
+  `auth_update_password()` (sudah menghitung hash dan menaikkan versi sesi).
+  Jika memakai satu transaksi dengan konsumsi token reset, gunakan `app_db()`
+  untuk keduanya dan tangani rollback di pemanggil.
 - **WP5 (admin/suspend):** setelah mengubah `status`/`role`, panggil
   `auth_revoke_sessions($userId)`. Implementasi `audit_event(...)` dapat mendelegasikan
   event WP1 otomatis — signature 3 argumen `(action, status, context)` didukung.
@@ -162,6 +167,8 @@ Aturan pencabutan sesi (disetujui owner):
 
 - Enumerasi email pada registrasi tetap eksplisit (keputusan owner; email verification ditunda).
 - `display_errors=On` di container dan `X-Powered-By` terekspos (N-06/M-06, milik WP2).
-- Failover DB → 503 (fail closed), bukan degradasi.
-- `login_attempts` tumbuh secara terkendali (purge probabilistik > 24 jam).
+- Layanan DB wajib tersedia. Detail status HTTP dapat berbeda pada kegagalan
+  koneksi dan kegagalan validasi sesi.
+- Bucket lama dibersihkan probabilistik dalam batch 500. Banyak sumber IP
+  tetap dapat menghasilkan banyak bucket dan memerlukan pemantauan kapasitas.
 - Kunci HMAC rate limit memakai nilai default dev; ganti via `AUTH_HASH_KEY` di produksi.
