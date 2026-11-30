@@ -1,21 +1,27 @@
 <?php
 /**
  * Database Connection Configuration (Secure PDO)
- * 
- * Security Features:
- * 1. Strict Exception Mode (PDO::ERRMODE_EXCEPTION)
- * 2. Disabled Emulated Prepares (PDO::ATTR_EMULATE_PREPARES => false) to enforce true server-side prepared statements.
- * 3. UTF-8 Multi-byte charset (utf8mb4) to prevent multibyte-truncation SQLi vulnerabilities.
- * 4. Error details are not leaked to end-users in production.
+ *
+ * Security features:
+ * 1. Strict exception mode (PDO::ERRMODE_EXCEPTION).
+ * 2. Disabled emulated prepares to enforce server-side prepared statements.
+ * 3. utf8mb4 to avoid multibyte-truncation SQL injection.
+ * 4. No credentials in source code: values come from the environment/.env.
+ * 5. Multi-statements and LOCAL INFILE are disabled for MySQL.
+ * 6. Connection errors are logged privately; clients receive a generic 503.
  */
+
+require_once __DIR__ . '/app.php';
 
 $dbHost = getenv('DB_HOST') ?: '127.0.0.1';
 $dbPort = getenv('DB_PORT') ?: '3306';
 $dbName = getenv('DB_NAME') ?: 'aol_secprog';
 // XAMPP's local MariaDB commonly uses root with no password. Docker overrides
 // these values through the DB_USER and DB_PASS environment variables.
-$dbUser = getenv('DB_USER') ?: 'root';
-$dbPass = getenv('DB_PASS') !== false ? getenv('DB_PASS') : '';
+$dbUser = getenv('DB_USER');
+$dbUser = $dbUser === false ? 'root' : $dbUser;
+$dbPass = getenv('DB_PASS');
+$dbPass = $dbPass === false ? '' : $dbPass;
 
 $dsn = "mysql:host={$dbHost};port={$dbPort};dbname={$dbName};charset=utf8mb4";
 
@@ -34,12 +40,25 @@ $options = [
     PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
     PDO::ATTR_EMULATE_PREPARES   => false,
+    PDO::ATTR_PERSISTENT         => false,
+    PDO::ATTR_STRINGIFY_FETCHES  => false,
 ];
+
+if (str_starts_with($dsn, 'mysql:')) {
+    if (defined('PDO::MYSQL_ATTR_MULTI_STATEMENTS')) {
+        $options[PDO::MYSQL_ATTR_MULTI_STATEMENTS] = false;
+    }
+    if (defined('PDO::MYSQL_ATTR_LOCAL_INFILE')) {
+        $options[PDO::MYSQL_ATTR_LOCAL_INFILE] = false;
+    }
+}
 
 try {
     $pdo = new PDO($dsn, $dbUser, $dbPass, $options);
 } catch (PDOException $e) {
-    // In production, log error privately, never output raw error to client
-    error_log("Database Connection Error: " . $e->getMessage());
-    die("Database connection failed. Please ensure the database server is running.");
+    // Never echo DSN/credentials/stack traces to the client.
+    if (PHP_SAPI === 'cli') {
+        throw $e;
+    }
+    app_fail('Layanan sedang tidak tersedia. Silakan coba lagi nanti.', 503, $e);
 }

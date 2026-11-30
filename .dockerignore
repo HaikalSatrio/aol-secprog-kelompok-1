@@ -1,0 +1,22 @@
+# Never bake secrets, VCS history, tests or runtime data into an image.
+.git
+.gitignore
+.env
+.env.*
+!.env.example
+.vscode
+.idea
+tests/tmp
+storage/avatars/*
+storage/products/*
+!storage/avatars/.gitkeep
+!storage/products/.gitkeep
+docs
+*.md
+Dockerfile
+docker-compose.yml
+docker-compose.*.yml
+*.log
+*.bak
+*.old
+*.zip

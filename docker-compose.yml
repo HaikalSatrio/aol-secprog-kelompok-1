@@ -2,7 +2,8 @@ services:
   web:
     build: .
     container_name: aol_secprog_web
-    restart: always
+    restart: unless-stopped
+    init: true
     ports:
       - "8080:80"
     volumes:
@@ -13,43 +14,111 @@ services:
       - avatar_storage:/var/www/html/storage/avatars
       - product_storage:/var/www/html/storage/products
     environment:
+      APP_ENV: "${APP_ENV:-production}"
+      APP_DEBUG: "${APP_DEBUG:-0}"
+      APP_TIMEZONE: "${APP_TIMEZONE:-UTC}"
+      APP_URL: "${APP_URL:-http://localhost:8080}"
+      APP_ALLOWED_HOSTS: "${APP_ALLOWED_HOSTS:-localhost:8080,127.0.0.1:8080}"
+      AUTH_HASH_KEY: "${AUTH_HASH_KEY:?AUTH_HASH_KEY harus diset di .env}"
       DB_HOST: db
       DB_PORT: 3306
       DB_NAME: aol_secprog
-      DB_USER: secprog_user
-      DB_PASS: secprog_pass123
+      DB_USER: "${DB_USER:?DB_USER harus diset di .env}"
+      DB_PASS: "${DB_PASS:?DB_PASS harus diset di .env}"
+      PASSWORD_RESET_TRANSPORT: "${PASSWORD_RESET_TRANSPORT:-mail}"
+      MAIL_FROM: "${MAIL_FROM:-no-reply@shopsecure.local}"
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+    networks:
+      - frontend
+      - backend
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   db:
     image: mysql:8.0
     container_name: aol_secprog_db
-    restart: always
+    restart: unless-stopped
+    # No host port: the database is reachable only on the internal backend
+    # network. Use `docker compose exec db mysql ...` for local administration.
     environment:
-      MYSQL_ROOT_PASSWORD: root_password_123
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD harus diset di .env}"
+      MYSQL_ROOT_HOST: localhost
       MYSQL_DATABASE: aol_secprog
-      MYSQL_USER: secprog_user
-      MYSQL_PASSWORD: secprog_pass123
-    ports:
-      - "3307:3306"
+      MYSQL_USER: "${DB_USER:?DB_USER harus diset di .env}"
+      MYSQL_PASSWORD: "${DB_PASS:?DB_PASS harus diset di .env}"
+      TZ: "${APP_TIMEZONE:-UTC}"
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --local-infile=0
+      - --skip-symbolic-links
+      - --sql-mode=STRICT_TRANS_TABLES,NO_ZERO_IN_DATE,NO_ZERO_DATE,ERROR_FOR_DIVISION_BY_ZERO,NO_ENGINE_SUBSTITUTION
     volumes:
       - db_data:/var/lib/mysql
       - ./database/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
       - ./database/seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+      - ./database/audit_logs.sql:/docker-entrypoint-initdb.d/03_audit_logs.sql:ro
+      - ./database/migrations/001_auth_session.sql:/docker-entrypoint-initdb.d/04_auth_session.sql:ro
+      - ./database/migrations/002_account_recovery.sql:/docker-entrypoint-initdb.d/05_account_recovery.sql:ro
+      - ./database/init/06_app_grants.sh:/docker-entrypoint-initdb.d/06_app_grants.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+    networks:
+      - backend
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
   phpmyadmin:
-    image: phpmyadmin/phpmyadmin:latest
+    image: phpmyadmin/phpmyadmin:5.2
     container_name: aol_secprog_pma
-    restart: always
+    restart: unless-stopped
+    # Loopback only. The UI is a convenience for development, never expose it
+    # to the campus network or the internet.
     ports:
-      - "8081:80"
+      - "127.0.0.1:8081:80"
     environment:
       PMA_HOST: db
       PMA_PORT: 3306
+      PMA_ARBITRARY: 0
+      UPLOAD_LIMIT: 64M
     depends_on:
-      - db
+      db:
+        condition: service_healthy
+    networks:
+      - backend
+      - frontend
+    security_opt:
+      - no-new-privileges:true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
 
 volumes:
   db_data:
   avatar_storage:
   product_storage:
+
+networks:
+  frontend:
+    driver: bridge
+  backend:
+    driver: bridge
+    internal: true

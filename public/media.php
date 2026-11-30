@@ -34,6 +34,8 @@ header('X-Content-Type-Options: nosniff');
 header('Content-Security-Policy: default-src \'none\'; sandbox');
 header('Cross-Origin-Resource-Policy: same-origin');
 header('X-Frame-Options: DENY');
+header('Referrer-Policy: no-referrer');
+header('X-Permitted-Cross-Domain-Policies: none');
 header('Content-Disposition: inline; filename="' . $name . '"');
 header('Cache-Control: public, max-age=31536000, immutable');
 

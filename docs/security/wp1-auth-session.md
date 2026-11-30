@@ -166,7 +166,8 @@ Aturan pencabutan sesi (disetujui owner):
 ## 7. Batas & risiko tersisa
 
 - Enumerasi email pada registrasi tetap eksplisit (keputusan owner; email verification ditunda).
-- `display_errors=On` di container dan `X-Powered-By` terekspos (N-06/M-06, milik WP2).
+- `display_errors=On` dan `X-Powered-By` sudah ditutup oleh Section 2
+  (`app/includes/errors.php`, `app/includes/http_security.php`, PHP ini Docker).
 - Layanan DB wajib tersedia. Detail status HTTP dapat berbeda pada kegagalan
   koneksi dan kegagalan validasi sesi.
 - Bucket lama dibersihkan probabilistik dalam batch 500. Banyak sumber IP

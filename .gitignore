@@ -1,8 +1,13 @@
 # Composer / Vendor
 /vendor/
 
-# Environment files
+# Environment files and secrets
 .env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
 *.env.local
 
 # Operating System Files
@@ -29,5 +34,10 @@ Thumbs.db
 # Test artifacts
 /tests/tmp/
 
-# Docker data files if mapped locally
+# Logs, dumps and backups
 *.log
+*.bak
+*.old
+*.orig
+*.dump
+*.sql.gz

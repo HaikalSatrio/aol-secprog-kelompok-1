@@ -20,14 +20,24 @@ CREATE TABLE IF NOT EXISTS `users` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 2. Password Reset Tokens (Secure Token for Forgot Password)
+--    Section 2: token is bound to a user + session_version, is single-use
+--    (used_at), short-lived (expires_at) and stores only an HMAC-SHA256 hash.
 CREATE TABLE IF NOT EXISTS `password_resets` (
-    `id` INT AUTO_INCREMENT PRIMARY KEY,
+    `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+    `user_id` INT NOT NULL,
     `email` VARCHAR(150) NOT NULL,
-    `token_hash` VARCHAR(64) NOT NULL,
+    `token_hash` CHAR(64) NOT NULL,
+    `session_version` INT UNSIGNED NOT NULL DEFAULT 0,
     `expires_at` DATETIME NOT NULL,
-    `created_at` TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    INDEX `idx_email` (`email`),
-    INDEX `idx_token` (`token_hash`)
+    `used_at` DATETIME NULL DEFAULT NULL,
+    `requested_ip_hash` CHAR(64) NULL DEFAULT NULL,
+    `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (`id`),
+    UNIQUE KEY `uq_password_resets_token_hash` (`token_hash`),
+    KEY `idx_password_resets_user` (`user_id`),
+    KEY `idx_password_resets_email` (`email`),
+    KEY `idx_password_resets_expires` (`expires_at`),
+    CONSTRAINT `fk_password_resets_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 -- 3. Categories Table (Entity 2: Managed by Admin / Seller)

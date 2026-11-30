@@ -156,7 +156,7 @@ $categories = $categoryStmt->fetchAll();
                         |
 
                         <form action="/actions/do_delete_product.php" method="POST" style="display:inline;"
-                            onsubmit="return confirm('Delete this product?');">
+                            data-confirm="Delete this product?">
                             <input type="hidden" name="csrf_token" value="<?= e(csrf_token()) ?>">
                             <input type="hidden" name="id" value="<?= e($product['id']) ?>">
 
@@ -174,6 +174,18 @@ $categories = $categoryStmt->fetchAll();
         </tbody>
 
     </table>
+
+    <script nonce="<?= e(csp_nonce()) ?>">
+    document.addEventListener('submit', function (event) {
+        var form = event.target;
+        if (!form || !form.hasAttribute || !form.hasAttribute('data-confirm')) {
+            return;
+        }
+        if (!window.confirm(form.getAttribute('data-confirm'))) {
+            event.preventDefault();
+        }
+    });
+    </script>
 
 </body>
 
