@@ -38,6 +38,23 @@ CREATE TABLE users (
     updated_at TEXT DEFAULT CURRENT_TIMESTAMP
 )');
 
+// public/index.php renders the catalog, so the session checks need a products
+// table even though the recovery flow itself does not touch products.
+$pdo->exec('
+CREATE TABLE products (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    seller_id INTEGER NOT NULL,
+    category_id INTEGER NULL,
+    name TEXT NOT NULL,
+    description TEXT NULL,
+    price REAL NOT NULL,
+    stock INTEGER NOT NULL DEFAULT 0,
+    image TEXT NULL,
+    created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+    updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+)');
+$pdo->exec("INSERT INTO products (id, seller_id, name, price, stock) VALUES (1, 2, 'Recovery Test Product', 1000, 5)");
+
 $pdo->exec('
 CREATE TABLE password_resets (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
