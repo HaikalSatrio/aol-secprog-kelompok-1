@@ -1,10 +1,4 @@
 <?php
-/**
- * Profile page: display + edit + avatar upload.
- *
- * Identity: only $_SESSION['user']['id'] is used. There is no ?id= or ?user_id=
- * parameter, so a pentester cannot ask this page for somebody else's profile.
- */
 
 require_once __DIR__ . '/../app/includes/auth.php';
 require_once __DIR__ . '/../app/includes/security.php';

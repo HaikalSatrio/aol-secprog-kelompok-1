@@ -1,9 +1,4 @@
-# Legacy upload directory - intentionally disabled.
-#
-# Profile and product images are now written to /storage (outside the project
-# web root) and served exclusively through /media.php, which only serves
-# server-generated filenames and forces an image Content-Type. Nothing in this
-# directory may ever be requested or executed.
+
 
 Require all denied
 Options -Indexes -ExecCGI

@@ -1,14 +1,4 @@
 <?php
-/**
- * Proses ganti password (Work Package 1).
- *
- * Perilaku yang disetujui owner:
- * - Password baru mengikuti kebijakan (min 15 karakter + blocklist).
- * - Verifikasi password saat ini dilakukan server-side dengan rate limit.
- * - Update password + password_changed_at + session_version berjalan atomik.
- * - SEMUA sesi, termasuk sesi yang memulai perubahan, diakhiri.
- * - Pengguna diarahkan ke halaman login.
- */
 
 require_once __DIR__ . '/../../app/includes/auth.php';
 require_once __DIR__ . '/../../app/includes/security.php';

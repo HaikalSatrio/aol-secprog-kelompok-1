@@ -1,12 +1,5 @@
 <?php
-/**
- * Central error handling (Section 2).
- *
- * - Technical errors are written to the server log.
- * - Clients only receive a generic message (unless APP_DEBUG is explicitly
- *   enabled in a non-production environment).
- * - display_errors is always off for web requests.
- */
+
 
 if (!function_exists('app_log_line')) {
     function app_log_line(string $type, string $message, string $file = '', int $line = 0, string $class = ''): void

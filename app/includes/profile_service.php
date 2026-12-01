@@ -1,15 +1,5 @@
 <?php
-/**
- * Profile read/write logic.
- *
- * Ownership rule: the user id ALWAYS comes from the session, never from the
- * request. There is no user_id/id parameter anywhere in this module, which
- * removes the IDOR surface instead of patching it.
- *
- * Field rule: only name, phone and bio are writable. role, status, email,
- * password and id are simply not part of the UPDATE statement, so mass
- * assignment attempts are ignored by construction.
- */
+
 
 declare(strict_types=1);
 
@@ -34,10 +24,7 @@ function profile_find_user(PDO $pdo, int $userId): ?array
     return is_array($row) ? $row : null;
 }
 
-/**
- * Removes control characters and normalises whitespace.
- * Returns null when the value is not valid UTF-8.
- */
+
 function profile_clean_text(string $value, bool $allowNewlines): ?string
 {
     $pattern = $allowNewlines
@@ -68,7 +55,7 @@ function profile_validate_input(array $input): array
     $errors = [];
     $values = ['name' => '', 'phone' => null, 'bio' => null];
 
-    // --- name -------------------------------------------------------------
+    // --- name 
     $rawName = $input['name'] ?? '';
     if (!is_string($rawName)) {
         $errors[] = 'Nama tidak valid.';
@@ -86,7 +73,7 @@ function profile_validate_input(array $input): array
         }
     }
 
-    // --- phone (optional) -------------------------------------------------
+    // --- phone (optional) 
     $rawPhone = $input['phone'] ?? '';
     if (!is_string($rawPhone)) {
         $errors[] = 'Nomor HP tidak valid.';
@@ -105,7 +92,7 @@ function profile_validate_input(array $input): array
         }
     }
 
-    // --- bio (optional) ---------------------------------------------------
+    // --- bio (optional) 
     $rawBio = $input['bio'] ?? '';
     if (!is_string($rawBio)) {
         $errors[] = 'Bio tidak valid.';

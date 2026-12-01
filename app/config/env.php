@@ -1,22 +1,8 @@
 <?php
-/**
- * Minimal .env loader (Section 2).
- *
- * Read once from the project root so XAMPP/Laragon deployments can keep
- * credentials outside the web root without requiring Docker or Composer.
- *
- * Rules:
- * - Real process environment variables always win (Docker/CI keep working).
- * - Only KEY=VALUE lines are accepted; "export KEY=VALUE" is tolerated.
- * - Values may be single/double quoted. Inline comments are stripped unless
- *   they are inside quotes.
- * - The file must never live inside public/ (checked by the caller/tests).
- */
+
 
 if (!function_exists('env_load')) {
-    /**
-     * Parse a .env file and expose its values through getenv()/$_ENV/$_SERVER.
-     */
+   
     function env_load(string $path): void
     {
         if (!is_file($path) || !is_readable($path)) {

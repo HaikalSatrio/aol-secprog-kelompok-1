@@ -1,10 +1,5 @@
 <?php
-/**
- * Halaman ganti password (Work Package 1).
- *
- * WP3 hanya perlu menautkan halaman ini dari profil; form dan handler
- * kepemilikannya ada di WP1.
- */
+
 
 require_once __DIR__ . '/../app/includes/auth.php';
 require_once __DIR__ . '/../app/includes/security.php';

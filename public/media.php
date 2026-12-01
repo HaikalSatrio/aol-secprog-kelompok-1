@@ -1,12 +1,5 @@
 <?php
-/**
- * Serves stored images from the private storage area.
- *
- * This is the only way an uploaded file can reach the browser: the storage
- * directory itself is outside the DocumentRoot, so Apache can never execute or
- * list it. Filenames must match the server-generated pattern
- * (32 hex chars + .webp/.png/.jpg); anything else is a flat 404.
- */
+
 
 require_once __DIR__ . '/../app/includes/upload.php';
 

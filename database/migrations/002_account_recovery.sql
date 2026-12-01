@@ -1,15 +1,4 @@
--- =====================================================================
--- Section 2 Migration: Account Recovery & Token Hardening
--- File   : database/migrations/002_account_recovery.sql
--- Target : MySQL 8.0+ (Docker) / MariaDB 10.4+ (XAMPP)
---
--- Sifat  : additive & idempotent. Old reset tokens without a user_id are
---          intentionally invalidated: they were not bound to an account or
---          session version and must not remain usable after this upgrade.
---
--- Apply  : mysql -u <user> -p <database> < database/migrations/002_account_recovery.sql
--- Prasyarat: database/migrations/001_auth_session.sql sudah diterapkan.
--- =====================================================================
+
 
 DROP PROCEDURE IF EXISTS `wp2_add_column_if_missing`;
 DROP PROCEDURE IF EXISTS `wp2_add_index_if_missing`;
@@ -79,9 +68,8 @@ END$$
 
 DELIMITER ;
 
--- ---------------------------------------------------------------------
 -- 1. Create the hardened table on fresh installations
--- ---------------------------------------------------------------------
+
 CREATE TABLE IF NOT EXISTS `password_resets` (
     `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     `user_id` INT NOT NULL,
@@ -100,17 +88,13 @@ CREATE TABLE IF NOT EXISTS `password_resets` (
     CONSTRAINT `fk_password_resets_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ---------------------------------------------------------------------
 -- 2. Upgrade an old table additively
--- ---------------------------------------------------------------------
 CALL `wp2_add_column_if_missing`('password_resets', 'user_id', '`user_id` INT NULL AFTER `id`');
 CALL `wp2_add_column_if_missing`('password_resets', 'session_version', '`session_version` INT UNSIGNED NOT NULL DEFAULT 0 AFTER `token_hash`');
 CALL `wp2_add_column_if_missing`('password_resets', 'used_at', '`used_at` DATETIME NULL DEFAULT NULL AFTER `expires_at`');
 CALL `wp2_add_column_if_missing`('password_resets', 'requested_ip_hash', '`requested_ip_hash` CHAR(64) NULL DEFAULT NULL AFTER `used_at`');
 
--- ---------------------------------------------------------------------
 -- 3. Invalidate legacy tokens and remove rows that cannot be bound
--- ---------------------------------------------------------------------
 DELETE FROM `password_resets` WHERE `user_id` IS NULL;
 DELETE `pr` FROM `password_resets` `pr`
 LEFT JOIN `users` `u` ON `u`.`id` = `pr`.`user_id`
@@ -127,9 +111,7 @@ ALTER TABLE `password_resets`
     MODIFY COLUMN `email` VARCHAR(150) NOT NULL,
     MODIFY COLUMN `token_hash` CHAR(64) NOT NULL;
 
--- ---------------------------------------------------------------------
 -- 4. Indexes and foreign key (idempotent)
--- ---------------------------------------------------------------------
 CALL `wp2_add_index_if_missing`(
     'password_resets',
     'uq_password_resets_token_hash',
@@ -157,21 +139,4 @@ DROP PROCEDURE IF EXISTS `wp2_add_column_if_missing`;
 DROP PROCEDURE IF EXISTS `wp2_add_index_if_missing`;
 DROP PROCEDURE IF EXISTS `wp2_add_fk_if_missing`;
 
--- ---------------------------------------------------------------------
--- 5. Verification (run manually)
--- ---------------------------------------------------------------------
--- SHOW COLUMNS FROM password_resets;
--- SHOW INDEX FROM password_resets;
--- SELECT COUNT(*) FROM password_resets WHERE user_id IS NULL;            -- harus 0
--- SELECT COUNT(*) FROM password_resets WHERE used_at IS NULL
---   AND expires_at > NOW();                                               -- token aktif
 
--- ---------------------------------------------------------------------
--- Rollback (manual, only if truly necessary)
--- ---------------------------------------------------------------------
--- ALTER TABLE password_resets DROP FOREIGN KEY fk_password_resets_user;
--- ALTER TABLE password_resets DROP INDEX uq_password_resets_token_hash;
--- ALTER TABLE password_resets DROP COLUMN requested_ip_hash;
--- ALTER TABLE password_resets DROP COLUMN used_at;
--- ALTER TABLE password_resets DROP COLUMN session_version;
--- ALTER TABLE password_resets DROP COLUMN user_id;

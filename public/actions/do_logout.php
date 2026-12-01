@@ -1,9 +1,4 @@
 <?php
-/**
- * Proses logout (Work Package 1).
- *
- * Logout hanya menerima POST + CSRF valid. Session dan cookie dihapus.
- */
 
 require_once __DIR__ . '/../../app/includes/auth.php';
 require_once __DIR__ . '/../../app/includes/security.php';

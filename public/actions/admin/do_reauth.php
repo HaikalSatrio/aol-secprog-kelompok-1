@@ -1,5 +1,6 @@
 <?php
 
+
 require_once __DIR__ . '/../../../app/includes/admin_security.php';
 
 $pdo = admin_post(['mode', 'admin_password']);

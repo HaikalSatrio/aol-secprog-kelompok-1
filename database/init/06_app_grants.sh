@@ -1,12 +1,4 @@
-#!/usr/bin/env bash
-# Section 2 - least-privilege database account for the web application.
-#
-# Docker's MySQL entrypoint creates MYSQL_USER with ALL privileges on the
-# application database. The application only needs DML: schema changes are
-# applied by migrations as an administrator, never by the web process.
-#
-# This script runs last (06) during the first database initialisation. It is
-# safe both when executed directly and when sourced by the MySQL entrypoint.
+
 
 apply_grants() {
     if [ -z "${MYSQL_DATABASE:-}" ] || [ -z "${MYSQL_USER:-}" ] || [ -z "${MYSQL_ROOT_PASSWORD:-}" ]; then

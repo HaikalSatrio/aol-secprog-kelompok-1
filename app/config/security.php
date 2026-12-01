@@ -1,13 +1,4 @@
 <?php
-/**
- * Authentication & Session Security Configuration (Work Package 1)
- *
- * Nilai dapat dioverride melalui environment variable agar threshold dapat
- * disesuaikan (mis. lingkungan kampus dengan NAT bersama) tanpa mengubah kode.
- *
- * Catatan: seluruh konstanta di bawah ini BUKAN secret. Tidak ada kredensial
- * atau kunci rahasia yang disimpan di file ini.
- */
 
 require_once __DIR__ . '/app.php';
 
@@ -42,7 +33,7 @@ if (!defined('AUTH_CONFIG_LOADED')) {
         return $parsed;
     }
 
-    // ---------------------------------------------------------------- session
+    //session
     define('AUTH_SESSION_NAME', 'SHOPSESSID');
     // Timeout dapat dioverride untuk pengujian otomatis (default sesuai keputusan owner).
     define('AUTH_SESSION_IDLE_TIMEOUT', (int) (getenv('AUTH_SESSION_IDLE_TIMEOUT') ?: 1800));      // 30 menit
@@ -52,7 +43,7 @@ if (!defined('AUTH_CONFIG_LOADED')) {
     define('AUTH_TRUST_PROXY', auth_config_bool('AUTH_TRUST_PROXY', false));
     define('AUTH_TRUSTED_PROXY_IPS', array_map('trim', explode(',', getenv('AUTH_TRUSTED_PROXY_IPS') ?: '')));
 
-    // --------------------------------------------------------------- password
+    //password
     define('AUTH_PASSWORD_MIN_LENGTH', 15);
     define('AUTH_PASSWORD_MAX_LENGTH', 1024);       // batas atas (byte) anti-DoS
 
@@ -76,7 +67,7 @@ if (!defined('AUTH_CONFIG_LOADED')) {
     define('AUTH_ARGON2_TIME_COST', (int) (getenv('AUTH_ARGON2_TIME_COST') ?: 5));
     define('AUTH_ARGON2_THREADS', (int) (getenv('AUTH_ARGON2_THREADS') ?: 2));
 
-    // ----------------------------------------------------------- rate limiting
+    //rate limiting
     define('AUTH_RATE_LIMIT_ENABLED', auth_config_bool('AUTH_RATE_LIMIT_ENABLED', true));
     define('AUTH_RATE_LIMIT_ACCOUNT_MAX', auth_config_rate_int('AUTH_RATE_LIMIT_ACCOUNT_MAX', 10, 2147483647));
     define('AUTH_RATE_LIMIT_IP_MAX', auth_config_rate_int('AUTH_RATE_LIMIT_IP_MAX', 20, 2147483647));
@@ -91,7 +82,7 @@ if (!defined('AUTH_CONFIG_LOADED')) {
     define('AUTH_RATE_LIMIT_REGISTER_ENABLED', auth_config_bool('AUTH_RATE_LIMIT_REGISTER_ENABLED', true));
     define('AUTH_RATE_LIMIT_REGISTER_MAX', auth_config_rate_int('AUTH_RATE_LIMIT_REGISTER_MAX', 50, 2147483647));
 
-    // ------------------------------------------------- password reset (WP2)
+    //password reset (WP2)
     // Token reset berlaku singkat dan hanya sekali pakai. Nilai TTL dibatasi
     // maksimum 24 jam agar salah konfigurasi tidak membuat token abadi.
     define('AUTH_PASSWORD_RESET_TTL', auth_config_rate_int('AUTH_PASSWORD_RESET_TTL', 3600, 86400));
@@ -107,7 +98,7 @@ if (!defined('AUTH_CONFIG_LOADED')) {
     define('AUTH_PASSWORD_RESET_SUBMIT_TOKEN_MAX', auth_config_rate_int('AUTH_PASSWORD_RESET_SUBMIT_TOKEN_MAX', 5, 1000));
     define('AUTH_PASSWORD_RESET_CLEANUP_RETENTION', 86400);
 
-    // ---------------------------------------------------------------- helpers
+    // helpers
     // Kunci untuk pseudonimisasi identifier pada tabel login_attempts dan HMAC
     // token reset password. Wajib diganti di produksi melalui AUTH_HASH_KEY.
     define('AUTH_HASH_KEY', getenv('AUTH_HASH_KEY') ?: 'shopsecure-auth-rate-limit');

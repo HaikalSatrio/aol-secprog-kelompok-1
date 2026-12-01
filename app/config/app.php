@@ -1,14 +1,5 @@
 <?php
-/**
- * Application environment configuration (Section 2).
- *
- * Security defaults:
- * - APP_ENV defaults to "production".
- * - APP_DEBUG defaults to false and is forced off in production.
- * - APP_URL must be configured explicitly in production. When it is absent,
- *   a Host header is only used if it is listed in APP_ALLOWED_HOSTS. This
- *   prevents Host-header injection into password-reset links.
- */
+
 
 require_once __DIR__ . '/env.php';
 

@@ -1,11 +1,5 @@
 <?php
-/**
- * Forgot-password request page (Section 2).
- *
- * The response is always generic: it never reveals whether an email is
- * registered. The reset token is only delivered by email (or, in local/test
- * mode, to a log file outside public/).
- */
+
 
 require_once __DIR__ . '/../app/includes/auth.php';
 require_once __DIR__ . '/../app/includes/security.php';

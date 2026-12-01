@@ -1,19 +1,4 @@
--- =====================================================================
--- WP1 Migration: Authentication & Session Security
--- File : database/migrations/001_auth_session.sql
--- Target: MySQL 8.0+ (Docker) / MariaDB 10.4+ (XAMPP)
---
--- Sifat : additive & idempotent. Tidak menghapus/mengubah data yang ada.
--- Apply : mysql -u <user> -p <database> < database/migrations/001_auth_session.sql
---         (tanpa pernyataan USE agar nama database tidak di-hardcode)
---         Lihat docs/security/wp1-auth-session.md
---
--- CATATAN: file ini TIDAK mengubah database/schema.sql atau seed.sql.
--- =====================================================================
 
--- ---------------------------------------------------------------------
--- 1. Kolom keamanan sesi pada tabel users
--- ---------------------------------------------------------------------
 DROP PROCEDURE IF EXISTS `wp1_add_column_if_missing`;
 
 DELIMITER $$
@@ -57,10 +42,8 @@ CALL `wp1_add_column_if_missing`(
 
 DROP PROCEDURE IF EXISTS `wp1_add_column_if_missing`;
 
--- ---------------------------------------------------------------------
 -- 2. Bucket rate limiting (fixed window, satu baris per scope+identifier)
 --    identifier disimpan sebagai HMAC-SHA256 (pseudonim), bukan email/IP.
--- ---------------------------------------------------------------------
 CREATE TABLE IF NOT EXISTS `login_attempts` (
     `id`                BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     `scope`             VARCHAR(16) NOT NULL,
@@ -73,19 +56,3 @@ CREATE TABLE IF NOT EXISTS `login_attempts` (
     KEY `idx_login_attempts_updated` (`updated_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
--- ---------------------------------------------------------------------
--- 3. Verifikasi (jalankan manual setelah migrasi)
--- ---------------------------------------------------------------------
--- SHOW COLUMNS FROM users LIKE 'session_version';
--- SHOW COLUMNS FROM users LIKE 'password_changed_at';
--- SHOW COLUMNS FROM users LIKE 'last_login_at';
--- SHOW INDEX FROM login_attempts;
--- SELECT COUNT(*) FROM users WHERE session_version IS NULL;   -- harus 0
-
--- ---------------------------------------------------------------------
--- Rollback (manual, hanya jika benar-benar diperlukan)
--- ---------------------------------------------------------------------
--- DROP TABLE IF EXISTS `login_attempts`;
--- ALTER TABLE `users` DROP COLUMN `last_login_at`;
--- ALTER TABLE `users` DROP COLUMN `password_changed_at`;
--- ALTER TABLE `users` DROP COLUMN `session_version`;

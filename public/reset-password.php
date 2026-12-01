@@ -1,11 +1,4 @@
 <?php
-/**
- * Password-reset form (Section 2).
- *
- * The GET request only validates the token; it does not consume it. A valid
- * token shows the password form. Expired, used, tampered and unknown tokens
- * all render the same generic "invalid" page.
- */
 
 require_once __DIR__ . '/../app/includes/auth.php';
 require_once __DIR__ . '/../app/includes/security.php';

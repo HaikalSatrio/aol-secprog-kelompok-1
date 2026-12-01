@@ -1,10 +1,5 @@
 <?php
-/**
- * Update the logged-in user's own profile.
- *
- * The target account is taken from the session only. Any id / user_id / role /
- * status field sent by the client is ignored (see app/includes/profile_service.php).
- */
+
 
 require_once __DIR__ . '/../../app/includes/auth.php';
 require_once __DIR__ . '/../../app/includes/security.php';

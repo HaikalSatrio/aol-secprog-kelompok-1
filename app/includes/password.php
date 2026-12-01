@@ -1,22 +1,11 @@
 <?php
-/**
- * Password policy & hashing (Work Package 1).
- *
- * - Argon2id dipakai bila tersedia pada runtime; jika tidak, bcrypt dengan
- *   cost hasil benchmark.
- * - bcrypt hanya membaca 72 byte pertama. Password baru yang melebihi batas
- *   tersebut DITOLAK (bukan dipotong diam-diam).
- * - Password lama tetap dapat login: kebijakan baru hanya berlaku pada
- *   registrasi, ganti password, dan reset password.
- */
+
 
 require_once __DIR__ . '/../config/security.php';
 
 const AUTH_PASSWORD_BLOCKLIST_FILE = __DIR__ . '/../data/common-passwords.txt';
 
-/**
- * Algoritma hashing yang benar-benar tersedia di runtime.
- */
+
 function auth_password_algo(): string
 {
     static $algo = null;
@@ -57,10 +46,7 @@ function auth_password_exceeds_hash_limit(string $password): bool
     return auth_password_uses_bcrypt() && strlen($password) > AUTH_BCRYPT_MAX_BYTES;
 }
 
-/**
- * Hash password baru. Melempar InvalidArgumentException bila tidak dapat
- * direpresentasikan dengan aman oleh algoritma aktif.
- */
+
 function auth_password_hash(string $password): string
 {
     if (auth_password_exceeds_hash_limit($password)) {
@@ -73,25 +59,13 @@ function auth_password_hash(string $password): string
     return $hash;
 }
 
-/**
- * Penyetara biaya komputasi (timing equalizer).
- *
- * Dijalankan saat email TIDAK dikenal agar biaya request setara dengan jalur
- * verifikasi password nyata (satu operasi Argon2id/bcrypt). Hasil dibuang —
- * JANGAN memverifikasi password terhadap hasilnya, karena itu akan
- * menggandakan biaya.
- */
+
 function auth_password_timing_equalizer(): void
 {
     password_hash(bin2hex(random_bytes(16)), auth_password_algo(), auth_password_options());
 }
 
-/**
- * Bolehkah hash lama di-upgrade ke algoritma aktif?
- *
- * Password >72 byte pada hash bcrypt bersifat ambigu (bcrypt memotong input),
- * sehingga TIDAK di-upgrade otomatis. Password tersebut tetap dapat login.
- */
+
 function auth_password_may_upgrade(string $password, string $legacyHash): bool
 {
     if (strlen($password) > AUTH_BCRYPT_MAX_BYTES && str_starts_with($legacyHash, '$2')) {

@@ -1,5 +1,4 @@
--- Database Schema for AoL Secure Programming
--- Theme: E-Commerce / Secure Shop Platform
+
 
 CREATE DATABASE IF NOT EXISTS `aol_secprog` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
 USE `aol_secprog`;

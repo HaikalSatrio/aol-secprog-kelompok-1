@@ -1,13 +1,4 @@
 <?php
-/**
- * Proses login (Work Package 1).
- *
- * - Method + CSRF validation.
- * - Rate limiting per akun dan per IP (lihat app/includes/rate_limit.php).
- * - Respons generik untuk email tidak dikenal, password salah, dan akun
- *   suspended; verifikasi dummy menyamakan biaya komputasi.
- * - Regenerasi session ID melalui auth_login_user().
- */
 
 require_once __DIR__ . '/../../app/includes/auth.php';
 require_once __DIR__ . '/../../app/includes/security.php';

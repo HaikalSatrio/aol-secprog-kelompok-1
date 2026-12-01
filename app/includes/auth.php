@@ -1,26 +1,5 @@
 <?php
-/**
- * Authentication & session middleware (Work Package 1).
- *
- * Kontrak publik yang DIPERTAHANKAN:
- *   is_logged_in(): bool
- *   require_login(): void
- *   require_role(string ...$roles): void
- *   $_SESSION['user'] = ['id','name','email','role','avatar']
- *
- * Kontrak baru untuk WP2–WP5 (lihat docs/security/wp1-auth-session.md):
- *   current_user(): ?array
- *   require_guest(): void
- *   auth_login_user(array $userRow): void
- *   auth_logout_current(): void
- *   auth_revoke_sessions(int $userId): void
- *   auth_update_password(int $userId, string $newPassword): void
- *   auth_touch_last_login(int $userId): void
- *   auth_unavailable(): never
- *
- * Sumber kebenaran adalah database: role, status, dan session_version dibaca
- * ulang pada setiap request. Data di $_SESSION hanya snapshot untuk tampilan.
- */
+
 
 require_once __DIR__ . '/../config/security.php';
 require_once __DIR__ . '/session.php';
@@ -32,10 +11,7 @@ require_once __DIR__ . '/http_security.php';
 
 session_bootstrap();
 
-/**
- * Hentikan request dengan pesan generik saat state keamanan tidak tersedia
- * (mis. migrasi belum diterapkan atau database gagal). Fail closed.
- */
+
 function auth_unavailable(string $reason = 'security_state_unavailable'): never
 {
     error_log('[auth] fail-closed: ' . $reason);
@@ -45,18 +21,13 @@ function auth_unavailable(string $reason = 'security_state_unavailable'): never
     exit('Layanan autentikasi sementara tidak tersedia. Silakan coba lagi nanti.');
 }
 
-/**
- * Kosongkan cache current_user() pada request yang sama.
- * Dipakai setelah login/logout/akhir sesi agar hasil berikutnya akurat.
- */
+
 function auth_user_cache_reset(): void
 {
     unset($GLOBALS['__auth_current_user_resolved'], $GLOBALS['__auth_current_user_value']);
 }
 
-/**
- * Akhiri sesi aktif karena alasan keamanan (timeout, revoke, suspend).
- */
+
 function auth_end_session(string $reason): void
 {
     $userId = isset($_SESSION['uid']) ? (int) $_SESSION['uid'] : null;
@@ -76,9 +47,7 @@ function auth_end_session(string $reason): void
     };
 }
 
-/**
- * User terautentikasi atau null. Validasi ke database setiap request.
- */
+
 function current_user(): ?array
 {
     if (!empty($GLOBALS['__auth_current_user_resolved'])) {
@@ -154,9 +123,7 @@ function is_logged_in(): bool
     return current_user() !== null;
 }
 
-/**
- * Wajib login. Menyimpan intended_url hanya untuk GET dan path lokal.
- */
+
 function require_login(): void
 {
     if (is_logged_in()) {
@@ -174,9 +141,7 @@ function require_login(): void
     exit;
 }
 
-/**
- * Wajib salah satu role. Signature variadic dipertahankan.
- */
+
 function require_role(string ...$roles): void
 {
     require_login();
@@ -196,9 +161,7 @@ function require_role(string ...$roles): void
     }
 }
 
-/**
- * Hanya untuk pengguna yang belum login.
- */
+
 function require_guest(): void
 {
     if (is_logged_in()) {
@@ -241,9 +204,7 @@ function auth_login_user(array $row): void
     auth_user_cache_reset();
 }
 
-/**
- * Logout aman: hapus session + cookie, mulai session anonim baru untuk flash.
- */
+
 function auth_logout_current(): void
 {
     $userId = isset($_SESSION['uid']) ? (int) $_SESSION['uid'] : null;
@@ -255,10 +216,7 @@ function auth_logout_current(): void
     }
 }
 
-/**
- * Invalidasi seluruh sesi milik user dengan menaikkan session_version.
- * Kontrak untuk WP2 (reset password) dan WP5 (suspend / perubahan role).
- */
+
 function auth_revoke_sessions(int $userId): void
 {
     app_db()->prepare(
@@ -266,10 +224,7 @@ function auth_revoke_sessions(int $userId): void
     )->execute([$userId]);
 }
 
-/**
- * Ubah password secara atomik: hash baru + password_changed_at + pencabutan
- * seluruh sesi (termasuk sesi yang sedang berjalan) dalam satu transaksi.
- */
+
 function auth_update_password(int $userId, string $newPassword): void
 {
     if (!auth_write_password($userId, auth_password_hash($newPassword))) {
@@ -277,19 +232,13 @@ function auth_update_password(int $userId, string $newPassword): void
     }
 }
 
-/**
- * Ubah password hanya bila snapshot yang sudah diverifikasi masih berlaku.
- * Hash baru dihitung sebelum UPDATE mengambil row lock.
- */
+
 function auth_change_verified_password(array $verified, string $newPassword): bool
 {
     return auth_write_password((int) $verified['id'], auth_password_hash($newPassword), $verified);
 }
 
-/**
- * Satu UPDATE InnoDB mengubah hash dan mencabut sesi secara atomik. Jika
- * pemanggil WP2 sudah membuka transaksi, perubahan mengikuti transaksi itu.
- */
+
 function auth_write_password(int $userId, string $hash, ?array $verified = null): bool
 {
     $sql = 'UPDATE users
@@ -307,10 +256,7 @@ function auth_write_password(int $userId, string $hash, ?array $verified = null)
     return $stmt->rowCount() === 1;
 }
 
-/**
- * Periksa ulang snapshot verifikasi di bawah row lock sebelum menerima login.
- * Operasi KDF sudah selesai. Versi yang dikembalikan tetap versi terverifikasi.
- */
+
 function auth_finalize_verified_login(array $verified, ?string $replacementHash): ?array
 {
     $db = app_db();
@@ -379,16 +325,6 @@ function auth_find_user_by_email(string $email): ?array
     return $row === false ? null : $row;
 }
 
-/*
- * Resolusi eager.
- *
- * Timeout idle/absolut dan pencabutan sesi harus dievaluasi SEBELUM output
- * dikirim: penghapusan cookie dan pembuatan session baru tidak mungkin
- * dilakukan setelah header terkirim. Entry point yang memuat file ini selalu
- * melakukannya sebelum markup apa pun.
- */
+
 current_user();
 
-// Every entry point that loads auth.php gets the central security headers.
-// (public/media.php sets its own stricter CSP because it serves raw images.)
-http_security_headers();

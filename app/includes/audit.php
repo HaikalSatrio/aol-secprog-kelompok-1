@@ -1,30 +1,11 @@
 <?php
-/**
- * Audit logging untuk event autentikasi (Work Package 1).
- *
- * Kontrak:
- *   auth_audit(string $action, string $status, array $context = []): void
- *
- * Perilaku:
- *  1. Jika implementasi audit bersama (audit_event) tersedia, delegasikan.
- *     Signature yang diharapkan: audit_event(string $action, string $status, array $context)
- *     atau audit_event(string $action, array $context) — keduanya didukung.
- *  2. Jika tidak tersedia, tulis satu baris JSON terredaksi ke error_log.
- *
- * WP1 TIDAK membuat tabel audit_logs dan tidak menulis ke tabel tersebut.
- *
- * Data sensitif tidak pernah dicatat: password, hash, token CSRF, session ID,
- * cookie, kredensial database. Kontek hanya diambil dari whitelist.
- */
 
 const AUTH_AUDIT_CONTEXT_WHITELIST = [
     'user_id', 'email_masked', 'ip', 'reason', 'required_roles', 'role',
     'path', 'method', 'scope', 'role_from', 'role_to', 'status_from', 'status_to',
 ];
 
-/**
- * Redaksi nilai yang tidak boleh keluar dari proses.
- */
+
 function auth_audit_scrub(string $value): string
 {
     $value = preg_replace('/[\x00-\x1F\x7F]+/', ' ', $value) ?? '';

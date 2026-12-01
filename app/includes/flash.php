@@ -1,14 +1,5 @@
 <?php
-/**
- * One-shot flash messages for the Post/Redirect/Get pattern.
- *
- * Kept in its own file so this feature does not touch app/includes/security.php
- * (owned by the authentication section). Only the message text is stored, never
- * raw user input.
- *
- * Sesi selalu dibangun lewat bootstrap terpusat WP1 (app/includes/session.php);
- * file ini tidak pernah memanggil session_start() secara langsung.
- */
+
 
 require_once __DIR__ . '/session.php';
 

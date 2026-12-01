@@ -1,13 +1,4 @@
 <?php
-/**
- * Forgot-password request handler (Section 2).
- *
- * - POST + CSRF only.
- * - Per-IP and per-account rate limiting (shared login_attempts buckets).
- * - Generic response for unknown, inactive and existing accounts.
- * - Tokens are delivered out-of-band; never in the HTTP response.
- */
-
 require_once __DIR__ . '/../../app/includes/auth.php';
 require_once __DIR__ . '/../../app/includes/security.php';
 require_once __DIR__ . '/../../app/includes/rate_limit.php';

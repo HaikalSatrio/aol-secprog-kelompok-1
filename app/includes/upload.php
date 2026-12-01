@@ -1,19 +1,8 @@
 <?php
-/**
- * Secure image upload handling.
- *
- * Security properties (mapped to the AoL checklist):
- *  - Extension, real MIME type and image signature are all validated (not $_FILES['type']).
- *  - The image is decoded and re-encoded, so appended/embedded PHP or metadata is destroyed.
- *  - The stored filename is 32 random hex chars plus an extension chosen by the server.
- *  - Files are stored outside the DocumentRoot, so the web server can never execute them.
- *  - Size (bytes), dimensions and total pixel count are capped (decompression-bomb guard).
- *  - Path traversal is impossible: no user-supplied path/filename reaches the filesystem.
- */
 
 declare(strict_types=1);
 
-/** Thrown for every rejected upload. The message is safe to show to the user. */
+
 final class UploadRejected extends RuntimeException
 {
 }
@@ -28,19 +17,12 @@ const UPLOAD_PRODUCT_BOX  = 1200;            // px, longest side of stored produ
 const UPLOAD_ALLOWED_EXT  = ['jpg', 'jpeg', 'png', 'webp'];
 const UPLOAD_ALLOWED_MIME = ['image/jpeg', 'image/png', 'image/webp'];
 
-/** kind => storage sub-directory (also the only accepted values for media.php?type=). */
 const UPLOAD_KIND_DIRS = [
     'avatar'  => 'avatars',
     'product' => 'products',
 ];
 
-/**
- * Root of the private storage area.
- *
- * In Docker the repository is mounted at /var/www/html and only public/ is the
- * DocumentRoot, so "storage/" is unreachable over HTTP. The env override exists
- * for tests and for deployments that mount the storage volume elsewhere.
- */
+
 function upload_storage_root(): string
 {
     $env = getenv('UPLOAD_STORAGE_PATH');
@@ -69,8 +51,7 @@ function upload_ensure_dir(string $kind): string
         throw new UploadRejected('Penyimpanan foto sedang tidak tersedia. Hubungi administrator.');
     }
 
-    // is_writable() is unreliable on some platforms (Windows ACLs, mounted
-    // volumes), so probe with a real create+delete instead of trusting it.
+  
     $probePath = $dir . DIRECTORY_SEPARATOR . '.probe-' . bin2hex(random_bytes(6));
     $probe     = @fopen($probePath, 'x');
 
@@ -85,7 +66,7 @@ function upload_ensure_dir(string $kind): string
     return $dir;
 }
 
-/** Human readable (and non-leaky) message for $_FILES['error'] codes. */
+
 function upload_error_message(int $code): string
 {
     return match ($code) {
@@ -98,7 +79,6 @@ function upload_error_message(int $code): string
     };
 }
 
-/** Lower-cased extension taken from the *client* name; never used as a path. */
 function upload_client_extension(string $originalName): string
 {
     if ($originalName === '' || str_contains($originalName, "\0")) {
@@ -127,7 +107,6 @@ function upload_extension_matches_mime(string $ext, string $mime): bool
     };
 }
 
-/** Detects the *real* type from the file bytes, ignoring the client-supplied type. */
 function upload_detect_mime(string $path): string
 {
     $finfo = new finfo(FILEINFO_MIME_TYPE);
@@ -154,10 +133,7 @@ function upload_validate_bytes(string $sourcePath, int $declaredSize): int
     return $realSize;
 }
 
-/**
- * Validates and re-encodes an image that is already on disk (the PHP tmp upload
- * usually, or a fixture in tests).
- *
+
  * @return string the random filename that was stored
  */
 function upload_store_image_file(string $sourcePath, string $originalName, int $declaredSize, string $kind): string
@@ -381,7 +357,6 @@ function upload_stored_path(string $kind, ?string $filename): ?string
     return $path;
 }
 
-/** Resolves media.php input ("type" = avatars|products) to a safe absolute path. */
 function upload_media_path(string $type, string $filename): ?string
 {
     $kind = array_search($type, UPLOAD_KIND_DIRS, true);
@@ -401,7 +376,6 @@ function upload_media_mime(string $path): string
     };
 }
 
-/** Public URL for a stored image, or null when the value is empty/invalid. */
 function upload_public_url(string $kind, ?string $filename): ?string
 {
     if (!is_string($filename) || !upload_filename_is_valid($filename) || !isset(UPLOAD_KIND_DIRS[$kind])) {

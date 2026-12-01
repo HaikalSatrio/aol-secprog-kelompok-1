@@ -1,11 +1,5 @@
 <?php
-/**
- * Upload / replace the logged-in user's avatar.
- *
- * The file never keeps its original name, extension or bytes: it is validated,
- * decoded, resized and re-encoded by app/includes/upload.php, then stored under
- * storage/avatars (outside the DocumentRoot).
- */
+
 
 require_once __DIR__ . '/../../app/includes/auth.php';
 require_once __DIR__ . '/../../app/includes/security.php';

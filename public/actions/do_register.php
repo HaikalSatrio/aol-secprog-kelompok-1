@@ -1,12 +1,4 @@
 <?php
-/**
- * Proses registrasi (Work Package 1).
- *
- * - Role di-allowlist di server (customer/seller); admin tidak pernah dapat
- *   didaftarkan melalui endpoint publik.
- * - Password mengikuti kebijakan baru (min 15 karakter + blocklist).
- * - Hash memakai Argon2id bila tersedia, fallback bcrypt dengan batas 72 byte.
- */
 
 require_once __DIR__ . '/../../app/includes/auth.php';
 require_once __DIR__ . '/../../app/includes/security.php';

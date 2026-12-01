@@ -1,10 +1,5 @@
 <?php
-/**
- * Upload / replace the photo of a product owned by the logged-in seller.
- *
- * Ownership is enforced in the WHERE clause (id + seller_id), so a seller
- * cannot attach a photo to somebody else's product (IDOR).
- */
+
 
 require_once __DIR__ . '/../../app/includes/auth.php';
 require_once __DIR__ . '/../../app/includes/security.php';

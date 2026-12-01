@@ -1,17 +1,5 @@
 <?php
-/**
- * Secure password-reset tokens (Section 2).
- *
- * Security properties:
- * - 256-bit random token; only an HMAC-SHA256 hash is stored in the database.
- * - Short expiry (AUTH_PASSWORD_RESET_TTL, default 60 minutes).
- * - Single use: consumed under a row lock and marked used_at atomically.
- * - Bound to users.session_version, so changing the password (or any other
- *   session revocation) invalidates every outstanding reset token.
- * - Issuing a new token removes previous tokens for the same account.
- * - The token is never returned in an HTTP response. Development/test builds
- *   may write it to a dedicated mail log outside public/.
- */
+
 
 require_once __DIR__ . '/../config/security.php';
 require_once __DIR__ . '/security.php';
@@ -278,11 +266,7 @@ function password_reset_purge(PDO $pdo): void
     }
 }
 
-/**
- * Delete outstanding tokens for an account (e.g. after a manual password
- * change). Session-version binding already invalidates them; this keeps the
- * table clean without weakening that guarantee.
- */
+
 function password_reset_delete_for_user(PDO $pdo, int $userId): void
 {
     try {
@@ -344,11 +328,7 @@ function password_reset_mail_log_path(): ?string
     return $path;
 }
 
-/**
- * Deliver the reset link. Production uses PHP mail(); development/test can use
- * an append-only log outside the web root. The token is never written to the
- * HTTP response or to error_log.
- */
+
 function password_reset_send_mail(string $to, string $resetUrl): bool
 {
     if (filter_var($to, FILTER_VALIDATE_EMAIL) === false) {

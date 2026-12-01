@@ -1,11 +1,4 @@
 <?php
-/**
- * Rate limiting autentikasi (Work Package 1).
- *
- * Model: fixed window counter per (scope, identifier) di tabel login_attempts.
- * Reservasi dan keputusan berasal dari hasil UPSERT yang sama. Kuota menghitung
- * setiap percobaan yang diterima, termasuk yang berhasil, sampai window habis.
- */
 
 require_once __DIR__ . '/../config/security.php';
 require_once __DIR__ . '/db.php';
@@ -30,9 +23,7 @@ function auth_rate_limit_reserve(string $scope, string $identifier, int $max, in
     }
 
     $hash = auth_rate_limit_identifier($scope, $identifier);
-    // MySQL/MariaDB affected rows: 1=insert, 2=update, 0=unchanged. Keep
-    // CLIENT_FOUND_ROWS disabled on app_db() so 0 distinguishes a full bucket.
-    $stmt = app_db()->prepare(
+    
         'INSERT INTO login_attempts (scope, identifier_hash, attempt_count, window_started_at)
          VALUES (?, ?, 1, NOW())
          ON DUPLICATE KEY UPDATE
@@ -47,10 +38,7 @@ function auth_rate_limit_reserve(string $scope, string $identifier, int $max, in
     return $stmt->rowCount() === 0;
 }
 
-/**
- * Bersihkan bucket lama. Dipanggil secara probabilistik agar tidak membebani
- * setiap request.
- */
+
 function auth_rate_limit_cleanup(): void
 {
     if (!AUTH_RATE_LIMIT_ENABLED || random_int(1, 100) !== 1) {

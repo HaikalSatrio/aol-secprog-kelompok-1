@@ -1,16 +1,5 @@
 <?php
-/**
- * HTTP security headers + per-request CSP nonce (Section 2).
- *
- * CSP notes:
- * - Scripts are restricted to same-origin files or a nonce. Inline event
- *   handlers (onclick/onsubmit) are intentionally NOT allowed.
- * - Styles allow 'unsafe-inline' because several existing views use style=""
- *   attributes and inline <style> blocks. Script execution remains locked down.
- * - The CSP header is not set in .htaccess for PHP responses: a static header
- *   would overwrite the per-request nonce. Apache only sets the non-CSP headers
- *   as defence in depth for static files.
- */
+
 
 require_once __DIR__ . '/../config/app.php';
 

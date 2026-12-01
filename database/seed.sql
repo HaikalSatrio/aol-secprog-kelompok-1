@@ -1,10 +1,5 @@
 USE `aol_secprog`;
 
--- Insert Initial Seed Users with secure Bcrypt hashed passwords
--- Password for all seed users conforms to strong password policy:
--- Admin:    admin@shopsecure.com    / Admin123!@#
--- Seller:   seller@shopsecure.com   / Seller123!@#
--- Customer: customer@shopsecure.com / Customer123!@#
 
 INSERT INTO `users` (`id`, `name`, `email`, `password`, `role`, `phone`, `bio`, `status`) VALUES
 (1, 'Administrator', 'admin@shopsecure.com', '$2y$12$XuUeGPcXaF9MQOpuOrbOveE5WXyZLeaYIozA5rVqfBBuVtUvC810C', 'admin', '+628111223344', 'System administrator and security auditor.', 'active'),

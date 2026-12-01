@@ -1,10 +1,5 @@
 <?php
-/**
- * Centralized session bootstrap (Work Package 1).
- *
- * Semua entry point WAJIB melewati session_bootstrap(). Tidak ada file lain
- * yang boleh memanggil session_start() secara langsung.
- */
+
 
 require_once __DIR__ . '/../config/security.php';
 
@@ -27,10 +22,7 @@ function auth_request_from_trusted_proxy(): bool
         && in_array($peer, array_map('auth_address', AUTH_TRUSTED_PROXY_IPS), true);
 }
 
-/**
- * Apakah request berjalan melalui HTTPS?
- * Header proxy hanya dipercaya jika AUTH_TRUST_PROXY diaktifkan secara eksplisit.
- */
+
 function auth_request_is_https(): bool
 {
     if (!empty($_SERVER['HTTPS']) && strtolower((string) $_SERVER['HTTPS']) !== 'off') {
@@ -48,9 +40,7 @@ function auth_request_is_https(): bool
     return false;
 }
 
-/**
- * Konfigurasi session terpusat. Idempoten.
- */
+
 function session_bootstrap(): void
 {
     if (session_status() === PHP_SESSION_ACTIVE) {
@@ -73,9 +63,7 @@ function session_bootstrap(): void
         ini_set('session.sid_length', '48');
         ini_set('session.sid_bits_per_character', '6');
     }
-    // gc_maxlifetime HARUS lebih besar dari batas idle/absolut. Jika sama,
-    // handler session membuang data lebih dulu sehingga pemeriksaan timeout
-    // aplikasi tidak pernah berjalan dan pengguna tidak mendapat notifikasi.
+    
     ini_set('session.gc_maxlifetime', (string) (AUTH_SESSION_ABSOLUTE_TIMEOUT + 3600));
 
     session_name(AUTH_SESSION_NAME);
@@ -91,10 +79,7 @@ function session_bootstrap(): void
     session_start();
 }
 
-/**
- * Hapus session aktif beserta cookie-nya, lalu (opsional) mulai session baru
- * yang kosong agar pesan flash tetap dapat ditampilkan setelah redirect.
- */
+
 function auth_destroy_session(bool $restart = true): void
 {
     $canSetCookie = !headers_sent();
@@ -118,9 +103,7 @@ function auth_destroy_session(bool $restart = true): void
     }
 
     if ($restart) {
-        // session_destroy() tidak mengosongkan session_id(); tanpa ini ID lama
-        // dipakai ulang sehingga cookie hasil penghapusan tidak pernah diganti
-        // dan data sesi baru (mis. notifikasi) hilang di sisi klien.
+        
         if ($canSetCookie) {
             session_id('');
         }

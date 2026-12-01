@@ -1,11 +1,4 @@
 <?php
-/**
- * Password-reset submit handler (Section 2).
- *
- * The token is consumed atomically with the password update. A second request
- * with the same token always fails, and users.session_version is incremented so
- * every existing session is revoked.
- */
 
 require_once __DIR__ . '/../../app/includes/auth.php';
 require_once __DIR__ . '/../../app/includes/security.php';
